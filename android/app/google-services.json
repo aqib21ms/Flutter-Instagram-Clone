@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "389212361470",
+    "project_id": "instagram-df72d",
+    "storage_bucket": "instagram-df72d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:389212361470:android:c1cac55e5400c032e6cbaf",
+        "android_client_info": {
+          "package_name": "com.example.instagram"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwc3iAA29zhYzySAaQMhC-O7Lny6aA_BA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
