@@ -2,254 +2,301 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:provider/provider.dart';
 
-import 'package:instagram/providers/user_provider.dart';
 import 'package:instagram/screens/saved_posts_screen.dart';
+import 'package:instagram/widgets/follow_button.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  // UID optional hai. Agar UID nahi di to current user ki profile open hogi.
+  final String? uid;
+
+  const ProfileScreen({
+    super.key,
+    this.uid,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Current logged-in user ka data Provider se lena.
-    final user = Provider.of<UserProvider>(context).user;
+    // Current logged-in user ki UID.
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
-    if (user == null) {
+    if (currentUid == null) {
       return const Scaffold(
         backgroundColor: Colors.black,
         body: Center(
-          child: CircularProgressIndicator(color: Colors.white),
+          child: Text(
+            'Please login first',
+            style: TextStyle(color: Colors.white),
+          ),
         ),
       );
     }
 
-    // UPDATED: Current user ka Firestore document live listen karna.
+    // Check karna ke apni profile dekh rahe hain ya kisi doosre ki.
+    final String profileUid = uid ?? currentUid;
+    final bool isOwnProfile = profileUid == currentUid;
+
+    // Selected user ka Firestore data live listen karna.
     final userStream = FirebaseFirestore.instance
         .collection('users')
-        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .doc(profileUid)
         .snapshots();
 
-    // Current user ki posts ki live stream.
+    // Selected user ki posts ki live stream.
     final postsStream = FirebaseFirestore.instance
         .collection('posts')
-        .where(
-          'uid',
-          isEqualTo: FirebaseAuth.instance.currentUser!.uid,
-        )
+        .where('uid', isEqualTo: profileUid)
         .snapshots();
 
     return Scaffold(
       backgroundColor: Colors.black,
 
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: Text(
-          user.username,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: userStream,
+        builder: (context, userSnapshot) {
 
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
+          if (userSnapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            );
+          }
 
-            // Profile picture show karna.
-            CircleAvatar(
-              radius: 45,
-              backgroundColor: Colors.grey,
-              backgroundImage: user.photoUrl.isNotEmpty
-                  ? NetworkImage(user.photoUrl)
-                  : null,
-              child: user.photoUrl.isEmpty
-                  ? Text(
-                      user.username.isNotEmpty
-                          ? user.username[0].toUpperCase()
-                          : '?',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 30,
-                      ),
-                    )
-                  : null,
-            ),
-
-            const SizedBox(height: 12),
-
-            // Full name show karna.
-            Text(
-              user.fullname,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+          if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
+            return const Center(
+              child: Text(
+                'User not found',
+                style: TextStyle(color: Colors.white),
               ),
-            ),
+            );
+          }
 
-            const SizedBox(height: 20),
+          // Firestore se selected user ka data lena.
+          final userData = userSnapshot.data!.data()!;
 
-            // UPDATED: Followers aur Following counts Firebase se live lena.
-            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: userStream,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const Text(
-                    'Unable to load profile counts',
-                    style: TextStyle(color: Colors.white),
-                  );
-                }
+          final username = userData['username'] ?? '';
+          final fullname = userData['fullname'] ?? '';
+          final photoUrl = userData['photoUrl'] ?? '';
 
-                final userData = snapshot.data?.data();
+          final followers = List<String>.from(
+            userData['followers'] ?? [],
+          );
 
-                final followers = List<String>.from(
-                  userData?['followers'] ?? [],
-                );
+          final followings = List<String>.from(
+            userData['followings'] ?? [],
+          );
 
-                final followings = List<String>.from(
-                  userData?['followings'] ?? [],
-                );
+          return CustomScrollView(
+            slivers: [
 
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    // Posts count.
-                    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                      stream: postsStream,
-                      builder: (context, postSnapshot) {
-                        final postCount =
-                            postSnapshot.data?.docs.length ?? 0;
-
-                        return profileCount(postCount, 'Posts');
-                      },
-                    ),
-
-                    // Real-time Followers count.
-                    profileCount(followers.length, 'Followers'),
-
-                    // Real-time Following count.
-                    profileCount(followings.length, 'Following'),
-                  ],
-                );
-              },
-            ),
-
-            const SizedBox(height: 20),
-
-            // Saved Posts screen open karne ka button.
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const SavedPostsScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Saved Posts',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            const Divider(color: Colors.grey),
-
-            // User ki posts ka heading.
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'My Posts',
-                  style: TextStyle(
+              // Profile AppBar.
+              SliverAppBar(
+                backgroundColor: Colors.black,
+                pinned: true,
+                title: Text(
+                  username,
+                  style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-            ),
 
-            // User ki uploaded posts show karna.
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: postsStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.all(20),
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
+              // Profile information.
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 20),
+
+                    // Profile picture.
+                    CircleAvatar(
+                      radius: 45,
+                      backgroundColor: Colors.grey,
+                      backgroundImage: photoUrl.isNotEmpty
+                          ? NetworkImage(photoUrl)
+                          : null,
+                      child: photoUrl.isEmpty
+                          ? Text(
+                              username.isNotEmpty
+                                  ? username[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 30,
+                              ),
+                            )
+                          : null,
                     ),
-                  );
-                }
 
-                if (snapshot.hasError) {
-                  return const Text(
-                    'Unable to load posts',
-                    style: TextStyle(color: Colors.white),
-                  );
-                }
+                    const SizedBox(height: 12),
 
-                final posts = snapshot.data?.docs ?? [];
-
-                if (posts.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Text(
-                      'No posts yet',
-                      style: TextStyle(color: Colors.white),
+                    // Full name.
+                    Text(
+                      fullname,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  );
-                }
 
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: posts.length,
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 2,
-                    mainAxisSpacing: 2,
-                  ),
-                  itemBuilder: (context, index) {
-                    final post = posts[index].data();
+                    const SizedBox(height: 20),
 
-                    return Image.network(
-                      post['postUrl'] ?? '',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: Colors.grey,
-                          child: const Icon(
-                            Icons.broken_image,
-                            color: Colors.white,
+                    // Posts, Followers aur Following counts.
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          stream: postsStream,
+                          builder: (context, postSnapshot) {
+                            final count =
+                                postSnapshot.data?.docs.length ?? 0;
+
+                            return profileCount(count, 'Posts');
+                          },
+                        ),
+
+                        profileCount(followers.length, 'Followers'),
+
+                        profileCount(followings.length, 'Following'),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Apni profile par Saved Posts button.
+                    if (isOwnProfile)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const SavedPostsScreen(),
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Saved Posts',
+                              style: TextStyle(color: Colors.white),
+                            ),
                           ),
-                        );
-                      },
+                        ),
+                      )
+
+                    // Doosre user ki profile par Follow Button.
+                    else
+                      FollowButton(targetUid: profileUid),
+
+                    const SizedBox(height: 20),
+
+                    const Divider(color: Colors.grey),
+
+                    // Posts heading.
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Posts',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Selected user ki posts ka grid.
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: postsStream,
+                builder: (context, snapshot) {
+
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const SliverToBoxAdapter(
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                        ),
+                      ),
                     );
-                  },
-                );
-              },
-            ),
-          ],
-        ),
+                  }
+
+                  if (snapshot.hasError) {
+                    return const SliverToBoxAdapter(
+                      child: Center(
+                        child: Text(
+                          'Unable to load posts',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final posts = snapshot.data?.docs ?? [];
+
+                  if (posts.isEmpty) {
+                    return const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Center(
+                          child: Text(
+                            'No posts yet',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return SliverPadding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    sliver: SliverGrid(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final post = posts[index].data();
+
+                          return Image.network(
+                            post['postUrl'] ?? '',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: Colors.grey,
+                                child: const Icon(
+                                  Icons.broken_image,
+                                  color: Colors.white,
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        childCount: posts.length,
+                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        crossAxisSpacing: 2,
+                        mainAxisSpacing: 2,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  // Profile ke counts display karne ka reusable widget.
+  // Profile counts display karne ka reusable widget.
   Widget profileCount(int count, String label) {
     return Column(
       children: [
