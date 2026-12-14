@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/screens/saved_posts_screen.dart';
+import 'package:instagram/screens/followers_screen.dart';
 import 'package:instagram/widgets/follow_button.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -155,7 +156,23 @@ class ProfileScreen extends StatelessWidget {
                           },
                         ),
 
-                        profileCount(followers.length, 'Followers'),
+                        // UPDATED: Followers count par click karne se list open hogi.
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => FollowersScreen(
+                                  uid: profileUid,
+                                ),
+                              ),
+                            );
+                          },
+                          child: profileCount(
+                            followers.length,
+                            'Followers',
+                          ),
+                        ),
 
                         profileCount(followings.length, 'Following'),
                       ],
