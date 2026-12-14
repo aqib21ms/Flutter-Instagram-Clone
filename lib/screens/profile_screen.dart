@@ -5,10 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/screens/saved_posts_screen.dart';
 import 'package:instagram/screens/followers_screen.dart';
+import 'package:instagram/screens/following_screen.dart';
 import 'package:instagram/widgets/follow_button.dart';
 
 class ProfileScreen extends StatelessWidget {
-  // UID optional hai. Agar UID nahi di to current user ki profile open hogi.
   final String? uid;
 
   const ProfileScreen({
@@ -18,7 +18,6 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Current logged-in user ki UID.
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
     if (currentUid == null) {
@@ -33,17 +32,14 @@ class ProfileScreen extends StatelessWidget {
       );
     }
 
-    // Check karna ke apni profile dekh rahe hain ya kisi doosre ki.
     final String profileUid = uid ?? currentUid;
     final bool isOwnProfile = profileUid == currentUid;
 
-    // Selected user ka Firestore data live listen karna.
     final userStream = FirebaseFirestore.instance
         .collection('users')
         .doc(profileUid)
         .snapshots();
 
-    // Selected user ki posts ki live stream.
     final postsStream = FirebaseFirestore.instance
         .collection('posts')
         .where('uid', isEqualTo: profileUid)
@@ -51,11 +47,9 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.black,
-
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: userStream,
         builder: (context, userSnapshot) {
-
           if (userSnapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Colors.white),
@@ -71,13 +65,14 @@ class ProfileScreen extends StatelessWidget {
             );
           }
 
-          // Firestore se selected user ka data lena.
           final userData = userSnapshot.data!.data()!;
 
           final username = userData['username'] ?? '';
           final fullname = userData['fullname'] ?? '';
           final photoUrl = userData['photoUrl'] ?? '';
 
+          // KYUN: Firestore se followers aur followings ki IDs
+          // read kar rahe hain taake unki exact count show ho.
           final followers = List<String>.from(
             userData['followers'] ?? [],
           );
@@ -88,8 +83,6 @@ class ProfileScreen extends StatelessWidget {
 
           return CustomScrollView(
             slivers: [
-
-              // Profile AppBar.
               SliverAppBar(
                 backgroundColor: Colors.black,
                 pinned: true,
@@ -101,14 +94,11 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
-
-              // Profile information.
               SliverToBoxAdapter(
                 child: Column(
                   children: [
                     const SizedBox(height: 20),
 
-                    // Profile picture.
                     CircleAvatar(
                       radius: 45,
                       backgroundColor: Colors.grey,
@@ -130,7 +120,6 @@ class ProfileScreen extends StatelessWidget {
 
                     const SizedBox(height: 12),
 
-                    // Full name.
                     Text(
                       fullname,
                       style: const TextStyle(
@@ -142,10 +131,10 @@ class ProfileScreen extends StatelessWidget {
 
                     const SizedBox(height: 20),
 
-                    // Posts, Followers aur Following counts.
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
+                        // KYUN: Posts ki count real-time show karne ke liye.
                         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                           stream: postsStream,
                           builder: (context, postSnapshot) {
@@ -156,15 +145,15 @@ class ProfileScreen extends StatelessWidget {
                           },
                         ),
 
-                        // UPDATED: Followers count par click karne se list open hogi.
+                        // KYUN: Followers count click karne par
+                        // FollowersScreen open hogi.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => FollowersScreen(
-                                  uid: profileUid,
-                                ),
+                                builder: (context) =>
+                                    FollowersScreen(uid: profileUid),
                               ),
                             );
                           },
@@ -174,13 +163,30 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
 
-                        profileCount(followings.length, 'Following'),
+                        // KYUN: Following count click karne par
+                        // FollowingScreen open hogi.
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    FollowingScreen(uid: profileUid),
+                              ),
+                            );
+                          },
+                          child: profileCount(
+                            followings.length,
+                            'Following',
+                          ),
+                        ),
                       ],
                     ),
 
                     const SizedBox(height: 20),
 
-                    // Apni profile par Saved Posts button.
+                    // KYUN: Apni profile par Saved Posts button
+                    // aur doosre user ki profile par FollowButton show hoga.
                     if (isOwnProfile)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -203,8 +209,6 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
                       )
-
-                    // Doosre user ki profile par Follow Button.
                     else
                       FollowButton(targetUid: profileUid),
 
@@ -212,7 +216,6 @@ class ProfileScreen extends StatelessWidget {
 
                     const Divider(color: Colors.grey),
 
-                    // Posts heading.
                     const Padding(
                       padding: EdgeInsets.all(12),
                       child: Align(
@@ -231,11 +234,10 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
 
-              // Selected user ki posts ka grid.
+              // KYUN: User ki posts ko 3-column grid mein show karne ke liye.
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: postsStream,
                 builder: (context, snapshot) {
-
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const SliverToBoxAdapter(
                       child: Center(
@@ -313,7 +315,8 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  // Profile counts display karne ka reusable widget.
+  // KYUN: Posts, Followers aur Following ki count ko
+  // ek jaisi styling mein show karne ke liye.
   Widget profileCount(int count, String label) {
     return Column(
       children: [
