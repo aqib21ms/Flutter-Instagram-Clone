@@ -42,8 +42,15 @@ class _PostCardState extends State<PostCard> {
   DocumentReference<Map<String, dynamic>> get userRef =>
       FirebaseFirestore.instance.collection('users').doc(currentUid);
 
-  // NEW: Post ke owner ki profile open karne ka function.
-  // KYUN: Username aur profile picture dono se profile open hogi.
+  // Post owner ki latest profile information ka real-time stream.
+  Stream<DocumentSnapshot<Map<String, dynamic>>> get postOwnerStream {
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(widget.uid)
+        .snapshots();
+  }
+
+  // Post owner ki profile open karna.
   void openUserProfile() {
     if (widget.uid.isEmpty) return;
 
@@ -55,7 +62,7 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Like aur Unlike ko Firestore mein save karne ka function.
+  // Like aur Unlike Firestore mein save karna.
   Future<void> toggleLike() async {
     if (isLikeLoading) return;
 
@@ -92,7 +99,7 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // Firebase mein post Save aur Unsave karne ka function.
+  // Firebase mein post Save aur Unsave karna.
   Future<void> toggleSave() async {
     if (isSaveLoading) return;
 
@@ -192,157 +199,179 @@ class _PostCardState extends State<PostCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // UPDATED: Profile picture par click karne se
-        // post owner ki ProfileScreen open hogi.
-        ListTile(
-          leading: GestureDetector(
-            onTap: openUserProfile,
-            child: CircleAvatar(
-              backgroundColor: Colors.grey[800],
-              child: Text(
-                widget.initial,
-                style: const TextStyle(color: Colors.white),
-              ),
-            ),
-          ),
+    // Post owner ki latest information fetch karna.
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: postOwnerStream,
+      builder: (context, userSnapshot) {
+        final userData = userSnapshot.data?.data();
 
-          // UPDATED: Username bhi clickable hai.
-          title: GestureDetector(
-            onTap: openUserProfile,
-            child: Text(
-              widget.username,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+        // Latest username aur photo URL use karna.
+        final latestUsername =
+            userData?['username'] ?? widget.username;
 
-          trailing: IconButton(
-            onPressed: () {},
-            icon: const Icon(
-              Icons.more_vert,
-              color: Colors.white,
-            ),
-          ),
-        ),
+        final latestPhotoUrl = userData?['photoUrl'] ?? '';
 
-        // Post image.
-        Image.network(
-          widget.imageUrl,
-          width: double.infinity,
-          height: 350,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return Container(
-              height: 350,
-              color: Colors.grey[900],
-              child: const Center(
-                child: Icon(
-                  Icons.broken_image,
-                  color: Colors.white,
-                  size: 40,
-                ),
-              ),
-            );
-          },
-        ),
+        final latestInitial = latestUsername.isNotEmpty
+            ? latestUsername[0].toUpperCase()
+            : '?';
 
-        // Like, Comment, Share aur Save buttons.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            children: [
-              IconButton(
-                onPressed: isLikeLoading ? null : toggleLike,
-                icon: Icon(
-                  isLiked ? Icons.favorite : Icons.favorite_border,
-                  color: isLiked ? Colors.red : Colors.white,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Updated profile picture aur username.
+            ListTile(
+              leading: GestureDetector(
+                onTap: openUserProfile,
+                child: CircleAvatar(
+                  backgroundColor: Colors.grey[800],
+                  backgroundImage: latestPhotoUrl.isNotEmpty
+                      ? NetworkImage(latestPhotoUrl)
+                      : null,
+                  child: latestPhotoUrl.isEmpty
+                      ? Text(
+                          latestInitial,
+                          style: const TextStyle(color: Colors.white),
+                        )
+                      : null,
                 ),
               ),
 
-              IconButton(
-                onPressed: openCommentsScreen,
-                icon: const Icon(
-                  Icons.mode_comment_outlined,
-                  color: Colors.white,
-                ),
-              ),
-
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(
-                  Icons.send_outlined,
-                  color: Colors.white,
-                ),
-              ),
-
-              const Spacer(),
-
-              IconButton(
-                onPressed: isSaveLoading ? null : toggleSave,
-                icon: Icon(
-                  isSaved ? Icons.bookmark : Icons.bookmark_border,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // Total likes show karna.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            '${widget.likedBy.length} likes',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-
-        // Real-time comments count.
-        StreamBuilder<int>(
-          stream: getCommentsCount(),
-          builder: (context, snapshot) {
-            final count = snapshot.data ?? 0;
-
-            if (count == 0) {
-              return const SizedBox.shrink();
-            }
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 5,
-              ),
-              child: GestureDetector(
-                onTap: openCommentsScreen,
+              // Latest username par click karne se profile open hogi.
+              title: GestureDetector(
+                onTap: openUserProfile,
                 child: Text(
-                  'View all $count comments',
+                  latestUsername,
                   style: const TextStyle(
-                    color: Colors.grey,
-                    fontSize: 14,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-            );
-          },
-        ),
 
-        // Post caption.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 5, 12, 15),
-          child: Text(
-            '${widget.username} ${widget.caption}',
-            style: const TextStyle(color: Colors.white),
-          ),
-        ),
-      ],
+              trailing: IconButton(
+                onPressed: () {},
+                icon: const Icon(
+                  Icons.more_vert,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+
+            // Post image.
+            Image.network(
+              widget.imageUrl,
+              width: double.infinity,
+              height: 350,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  height: 350,
+                  color: Colors.grey[900],
+                  child: const Center(
+                    child: Icon(
+                      Icons.broken_image,
+                      color: Colors.white,
+                      size: 40,
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            // Like, Comment, Share aur Save buttons.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: isLikeLoading ? null : toggleLike,
+                    icon: Icon(
+                      isLiked ? Icons.favorite : Icons.favorite_border,
+                      color: isLiked ? Colors.red : Colors.white,
+                    ),
+                  ),
+
+                  IconButton(
+                    onPressed: openCommentsScreen,
+                    icon: const Icon(
+                      Icons.mode_comment_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+
+                  IconButton(
+                    onPressed: () {},
+                    icon: const Icon(
+                      Icons.send_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+
+                  const Spacer(),
+
+                  IconButton(
+                    onPressed: isSaveLoading ? null : toggleSave,
+                    icon: Icon(
+                      isSaved ? Icons.bookmark : Icons.bookmark_border,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Total likes show karna.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                '${widget.likedBy.length} likes',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            // Real-time comments count.
+            StreamBuilder<int>(
+              stream: getCommentsCount(),
+              builder: (context, snapshot) {
+                final count = snapshot.data ?? 0;
+
+                if (count == 0) {
+                  return const SizedBox.shrink();
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  child: GestureDetector(
+                    onTap: openCommentsScreen,
+                    child: Text(
+                      'View all $count comments',
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            // Caption ke saath latest username show karna.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 5, 12, 15),
+              child: Text(
+                '$latestUsername ${widget.caption}',
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
