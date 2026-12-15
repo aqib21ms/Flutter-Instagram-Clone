@@ -1,7 +1,12 @@
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'package:instagram/resources/storage_methods.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -11,7 +16,6 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  // Controllers user ki existing information fields mein show karenge.
   final TextEditingController _fullnameController =
       TextEditingController();
   final TextEditingController _usernameController =
@@ -19,10 +23,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final TextEditingController _bioController =
       TextEditingController();
 
+  // Selected image ke bytes temporarily store karne ke liye.
+  Uint8List? _profileImage;
+
+  // Existing profile picture ka URL store karne ke liye.
+  String _photoUrl = '';
+
   bool _isLoading = true;
   bool _isSaving = false;
 
-  // Current logged-in user ki information Firebase se load karna.
+  // User ki existing information Firestore se load karna.
   Future<void> loadUserData() async {
     final uid = FirebaseAuth.instance.currentUser!.uid;
 
@@ -37,6 +47,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _fullnameController.text = data['fullname'] ?? '';
       _usernameController.text = data['username'] ?? '';
       _bioController.text = data['bio'] ?? '';
+      _photoUrl = data['photoUrl'] ?? '';
     }
 
     if (mounted) {
@@ -52,7 +63,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     loadUserData();
   }
 
-  // Updated information Firestore mein save karna.
+  // Gallery se profile picture select karna.
+  Future<void> selectProfileImage() async {
+    try {
+      final XFile? image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+      );
+
+      if (image == null) return;
+
+      final Uint8List imageBytes = await image.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _profileImage = imageBytes;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to select image: $error'),
+        ),
+      );
+    }
+  }
+
+  // Profile information aur selected picture save karna.
   Future<void> saveProfile() async {
     final fullname = _fullnameController.text.trim();
     final username = _usernameController.text.trim();
@@ -74,6 +112,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
 
+      // Agar new picture select ki hai to Cloudinary par upload karna.
+      if (_profileImage != null) {
+        _photoUrl = await StorageMethods()
+            .uploadImageToCloudinary(_profileImage!);
+      }
+
+      // Updated profile information Firestore mein save karna.
       await FirebaseFirestore.instance
           .collection('users')
           .doc(uid)
@@ -81,6 +126,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'fullname': fullname,
         'username': username,
         'bio': bio,
+        'photoUrl': _photoUrl,
       });
 
       if (!mounted) return;
@@ -111,7 +157,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   void dispose() {
-    // Controllers ki memory release karna.
     _fullnameController.dispose();
     _usernameController.dispose();
     _bioController.dispose();
@@ -137,6 +182,37 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
+                  // Profile picture preview show karna.
+                  CircleAvatar(
+                    radius: 55,
+                    backgroundColor: Colors.grey,
+                    backgroundImage: _profileImage != null
+                        ? MemoryImage(_profileImage!)
+                        : (_photoUrl.isNotEmpty
+                            ? NetworkImage(_photoUrl)
+                            : null) as ImageProvider?,
+                    child: _profileImage == null && _photoUrl.isEmpty
+                        ? const Icon(
+                            Icons.person,
+                            size: 55,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // Gallery se new picture select karna.
+                  TextButton(
+                    onPressed: _isSaving ? null : selectProfileImage,
+                    child: const Text(
+                      'Change Profile Picture',
+                      style: TextStyle(color: Colors.blue),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
                   // Full Name field.
                   TextField(
                     controller: _fullnameController,
@@ -185,7 +261,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   const SizedBox(height: 30),
 
-                  // Save button updated information Firebase mein save karega.
+                  // Save button profile information update karega.
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
