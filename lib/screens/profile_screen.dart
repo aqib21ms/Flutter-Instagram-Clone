@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:instagram/screens/saved_posts_screen.dart';
 import 'package:instagram/screens/followers_screen.dart';
 import 'package:instagram/screens/following_screen.dart';
+import 'package:instagram/screens/edit_profile_screen.dart';
 import 'package:instagram/widgets/follow_button.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -70,6 +71,7 @@ class ProfileScreen extends StatelessWidget {
           final username = userData['username'] ?? '';
           final fullname = userData['fullname'] ?? '';
           final photoUrl = userData['photoUrl'] ?? '';
+          final bio = userData['bio'] ?? '';
 
           // KYUN: Firestore se followers aur followings ki IDs
           // read kar rahe hain taake unki exact count show ho.
@@ -94,11 +96,13 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
+
               SliverToBoxAdapter(
                 child: Column(
                   children: [
                     const SizedBox(height: 20),
 
+                    // Profile picture show karna.
                     CircleAvatar(
                       radius: 45,
                       backgroundColor: Colors.grey,
@@ -120,6 +124,7 @@ class ProfileScreen extends StatelessWidget {
 
                     const SizedBox(height: 12),
 
+                    // Full name show karna.
                     Text(
                       fullname,
                       style: const TextStyle(
@@ -129,12 +134,29 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
 
+                    // Bio show karna.
+                    if (bio.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          bio,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+
                     const SizedBox(height: 20),
 
+                    // Posts, Followers aur Following counts.
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        // KYUN: Posts ki count real-time show karne ke liye.
+                        // Posts count real-time show karna.
                         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                           stream: postsStream,
                           builder: (context, postSnapshot) {
@@ -145,8 +167,7 @@ class ProfileScreen extends StatelessWidget {
                           },
                         ),
 
-                        // KYUN: Followers count click karne par
-                        // FollowersScreen open hogi.
+                        // Followers list open karna.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
@@ -163,8 +184,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
 
-                        // KYUN: Following count click karne par
-                        // FollowingScreen open hogi.
+                        // Following list open karna.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
@@ -185,28 +205,53 @@ class ProfileScreen extends StatelessWidget {
 
                     const SizedBox(height: 20),
 
-                    // KYUN: Apni profile par Saved Posts button
-                    // aur doosre user ki profile par FollowButton show hoga.
+                    // Apni profile par Edit Profile aur Saved Posts buttons.
+                    // Doosre user ki profile par Follow button.
                     if (isOwnProfile)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const SavedPostsScreen(),
+                        child: Row(
+                          children: [
+                            // Edit Profile button.
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const EditProfileScreen(),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'Edit Profile',
+                                  style: TextStyle(color: Colors.white),
                                 ),
-                              );
-                            },
-                            child: const Text(
-                              'Saved Posts',
-                              style: TextStyle(color: Colors.white),
+                              ),
                             ),
-                          ),
+
+                            const SizedBox(width: 10),
+
+                            // Saved Posts button.
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const SavedPostsScreen(),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'Saved Posts',
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       )
                     else
@@ -234,7 +279,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
 
-              // KYUN: User ki posts ko 3-column grid mein show karne ke liye.
+              // User ki posts ko 3-column grid mein show karna.
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: postsStream,
                 builder: (context, snapshot) {
@@ -315,8 +360,7 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  // KYUN: Posts, Followers aur Following ki count ko
-  // ek jaisi styling mein show karne ke liye.
+  // Posts, Followers aur Following count ki common styling.
   Widget profileCount(int count, String label) {
     return Column(
       children: [
