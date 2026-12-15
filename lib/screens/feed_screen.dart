@@ -22,11 +22,22 @@ class _FeedScreenState extends State<FeedScreen> {
   int selectedIndex = 0;
 
   // Firestore se latest posts ki live stream.
-  final Stream<QuerySnapshot<Map<String, dynamic>>> postsStream =
+  Stream<QuerySnapshot<Map<String, dynamic>>> postsStream =
       FirebaseFirestore.instance
           .collection('posts')
           .orderBy('datePublished', descending: true)
           .snapshots();
+
+  // Retry button press hone par posts stream dobara create karna.
+  // KYUN: Firebase se posts dobara load karne ki koshish hogi.
+  void retryLoadingPosts() {
+    setState(() {
+      postsStream = FirebaseFirestore.instance
+          .collection('posts')
+          .orderBy('datePublished', descending: true)
+          .snapshots();
+    });
+  }
 
   // Bottom navigation ke buttons handle karna.
   void onNavigationTap(int index) {
@@ -74,11 +85,28 @@ class _FeedScreenState extends State<FeedScreen> {
                 );
               }
 
+              // Error hone par message aur Retry button show karna.
               if (snapshot.hasError) {
                 return Center(
-                  child: Text(
-                    'Error loading posts: ${snapshot.error}',
-                    style: const TextStyle(color: Colors.white),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 40,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Unable to load posts.',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: retryLoadingPosts,
+                        child: const Text('Retry'),
+                      ),
+                    ],
                   ),
                 );
               }
@@ -101,8 +129,8 @@ class _FeedScreenState extends State<FeedScreen> {
 
                   final post = PostModel.fromJson(postData);
 
-                  // UPDATED: Post ki UID bhi PostCard ko pass karna.
-                  // KYUN: Isi UID se correct user ki profile open hogi.
+                  // Post ki UID PostCard ko pass karna.
+                  // KYUN: Correct user ki profile open hogi.
                   return PostCard(
                     postId: post.postId,
                     uid: post.uid,
