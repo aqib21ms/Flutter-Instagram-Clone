@@ -28,10 +28,8 @@ class _FeedScreenState extends State<FeedScreen> {
           .orderBy('datePublished', descending: true)
           .snapshots();
 
-  // UPDATED: Bottom navigation ke buttons handle karna.
+  // Bottom navigation ke buttons handle karna.
   void onNavigationTap(int index) {
-
-    // Add Post button click karne par AddPostScreen open hogi.
     if (index == 2) {
       Navigator.push(
         context,
@@ -39,20 +37,14 @@ class _FeedScreenState extends State<FeedScreen> {
           builder: (context) => const AddPostScreen(),
         ),
       );
-    }
-
-    // UPDATED: Profile icon click karne par ProfileScreen open hogi.
-    else if (index == 4) {
+    } else if (index == 4) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => const ProfileScreen(),
         ),
       );
-    }
-
-    // Baaki tabs ka selected index update hoga.
-    else {
+    } else {
       setState(() {
         selectedIndex = index;
       });
@@ -74,8 +66,6 @@ class _FeedScreenState extends State<FeedScreen> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: postsStream,
             builder: (context, snapshot) {
-
-              // Jab tak posts load ho rahi hain.
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(
                   child: CircularProgressIndicator(
@@ -84,7 +74,6 @@ class _FeedScreenState extends State<FeedScreen> {
                 );
               }
 
-              // Agar Firebase se error aaye.
               if (snapshot.hasError) {
                 return Center(
                   child: Text(
@@ -94,7 +83,6 @@ class _FeedScreenState extends State<FeedScreen> {
                 );
               }
 
-              // Agar koi post available nahi hai.
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                 return const Center(
                   child: Text(
@@ -104,20 +92,20 @@ class _FeedScreenState extends State<FeedScreen> {
                 );
               }
 
-              // Firebase se posts ki list lena.
               final postDocs = snapshot.data!.docs;
 
-              // Posts ko ListView mein show karna.
               return ListView.builder(
                 itemCount: postDocs.length,
                 itemBuilder: (context, index) {
-
                   final postData = postDocs[index].data();
 
                   final post = PostModel.fromJson(postData);
 
+                  // UPDATED: Post ki UID bhi PostCard ko pass karna.
+                  // KYUN: Isi UID se correct user ki profile open hogi.
                   return PostCard(
                     postId: post.postId,
+                    uid: post.uid,
                     username: post.username,
                     initial: post.username.isNotEmpty
                         ? post.username[0].toUpperCase()
@@ -161,7 +149,6 @@ class _FeedScreenState extends State<FeedScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
 
-      // Instagram ka top AppBar.
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: const Text(
@@ -184,12 +171,10 @@ class _FeedScreenState extends State<FeedScreen> {
         ],
       ),
 
-      // Home tab par Feed aur baaki tabs par temporary screens.
       body: selectedIndex == 0
           ? buildHomeFeed()
           : buildOtherScreen(),
 
-      // Bottom navigation bar.
       bottomNavigationBar: BottomNavigation(
         currentIndex: selectedIndex,
         onTap: onNavigationTap,

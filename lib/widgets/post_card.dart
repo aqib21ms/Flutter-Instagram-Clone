@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-// Comments Screen import ki hai.
 import 'package:instagram/screens/comments_screen.dart';
+import 'package:instagram/screens/profile_screen.dart';
 
 class PostCard extends StatefulWidget {
   final String postId;
+  final String uid;
   final String username;
   final String initial;
   final String imageUrl;
@@ -17,6 +18,7 @@ class PostCard extends StatefulWidget {
   const PostCard({
     super.key,
     required this.postId,
+    required this.uid,
     required this.username,
     required this.initial,
     required this.imageUrl,
@@ -31,6 +33,7 @@ class PostCard extends StatefulWidget {
 class _PostCardState extends State<PostCard> {
   bool isSaveLoading = false;
   bool isLikeLoading = false;
+  bool isSaved = false;
 
   String get currentUid => FirebaseAuth.instance.currentUser!.uid;
 
@@ -39,7 +42,18 @@ class _PostCardState extends State<PostCard> {
   DocumentReference<Map<String, dynamic>> get userRef =>
       FirebaseFirestore.instance.collection('users').doc(currentUid);
 
-  bool isSaved = false;
+  // NEW: Post ke owner ki profile open karne ka function.
+  // KYUN: Username aur profile picture dono se profile open hogi.
+  void openUserProfile() {
+    if (widget.uid.isEmpty) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProfileScreen(uid: widget.uid),
+      ),
+    );
+  }
 
   // Like aur Unlike ko Firestore mein save karne ka function.
   Future<void> toggleLike() async {
@@ -132,8 +146,6 @@ class _PostCardState extends State<PostCard> {
   @override
   void initState() {
     super.initState();
-
-    // Screen open hone par Firebase se saved status load karna.
     loadSavedStatus();
   }
 
@@ -168,7 +180,7 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // NEW: Firebase se comments ka real-time count lena.
+  // Firebase se comments ka real-time count lena.
   Stream<int> getCommentsCount() {
     return FirebaseFirestore.instance
         .collection('posts')
@@ -183,21 +195,32 @@ class _PostCardState extends State<PostCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // UPDATED: Profile picture par click karne se
+        // post owner ki ProfileScreen open hogi.
         ListTile(
-          leading: CircleAvatar(
-            backgroundColor: Colors.grey[800],
+          leading: GestureDetector(
+            onTap: openUserProfile,
+            child: CircleAvatar(
+              backgroundColor: Colors.grey[800],
+              child: Text(
+                widget.initial,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
+
+          // UPDATED: Username bhi clickable hai.
+          title: GestureDetector(
+            onTap: openUserProfile,
             child: Text(
-              widget.initial,
-              style: const TextStyle(color: Colors.white),
+              widget.username,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          title: Text(
-            widget.username,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+
           trailing: IconButton(
             onPressed: () {},
             icon: const Icon(
@@ -241,7 +264,6 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
 
-              // Comment icon Comments Screen open karega.
               IconButton(
                 onPressed: openCommentsScreen,
                 icon: const Icon(
@@ -271,7 +293,7 @@ class _PostCardState extends State<PostCard> {
           ),
         ),
 
-        // Existing: Total likes show karna.
+        // Total likes show karna.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
@@ -283,7 +305,7 @@ class _PostCardState extends State<PostCard> {
           ),
         ),
 
-        // NEW: Real-time comments count show karna.
+        // Real-time comments count.
         StreamBuilder<int>(
           stream: getCommentsCount(),
           builder: (context, snapshot) {
@@ -312,7 +334,7 @@ class _PostCardState extends State<PostCard> {
           },
         ),
 
-        // Existing: Post caption show karna.
+        // Post caption.
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 5, 12, 15),
           child: Text(

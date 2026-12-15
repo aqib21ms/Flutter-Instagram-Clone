@@ -12,7 +12,6 @@ class SavedPostsScreen extends StatefulWidget {
 }
 
 class _SavedPostsScreenState extends State<SavedPostsScreen> {
-
   // PostMethods se saved posts fetch karne ka Future.
   late Future<List<PostModel>> savedPostsFuture;
 
@@ -28,7 +27,6 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: const Text(
@@ -40,19 +38,15 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
         ),
       ),
 
-      // Firebase se saved posts load hone ka wait karna.
       body: FutureBuilder<List<PostModel>>(
         future: savedPostsFuture,
         builder: (context, snapshot) {
-
-          // Loading indicator.
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Colors.white),
             );
           }
 
-          // Firebase error.
           if (snapshot.hasError) {
             return const Center(
               child: Text(
@@ -62,10 +56,8 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
             );
           }
 
-          // Saved posts ki list.
           final savedPosts = snapshot.data ?? [];
 
-          // Agar koi saved post nahi hai.
           if (savedPosts.isEmpty) {
             return const Center(
               child: Text(
@@ -75,15 +67,16 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
             );
           }
 
-          // Saved posts display karna.
           return ListView.builder(
             itemCount: savedPosts.length,
             itemBuilder: (context, index) {
-
               final post = savedPosts[index];
 
+              // UPDATED: Post owner ki UID PostCard ko pass karna.
+              // KYUN: Saved post se bhi us user ki profile open ho sake.
               return PostCard(
                 postId: post.postId,
+                uid: post.uid,
                 username: post.username,
                 initial: post.username.isNotEmpty
                     ? post.username[0].toUpperCase()
