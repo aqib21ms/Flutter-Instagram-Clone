@@ -5,14 +5,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:instagram/models/story.dart';
 import 'package:instagram/resources/story_methods.dart';
 import 'package:instagram/screens/add_story_screen.dart';
+import 'package:instagram/screens/story_viewer_screen.dart';
 
 class Stories extends StatelessWidget {
   const Stories({super.key});
 
-  // Current logged-in user ki UID.
-  final String currentUid = '';
-
-  // Your story par click karne se AddStoryScreen open hogi.
+  // Apni story na hone par AddStoryScreen open karna.
   void openAddStoryScreen(BuildContext context) {
     Navigator.push(
       context,
@@ -22,11 +20,27 @@ class Stories extends StatelessWidget {
     );
   }
 
+  // Selected user's stories open karna.
+  void openStoryViewer(
+    BuildContext context,
+    List<StoryModel> stories,
+  ) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => StoryViewerScreen(
+          stories: stories,
+        ),
+      ),
+    );
+  }
+
   // Story circle aur username display karna.
   Widget buildStoryItem({
     required String username,
     required String photoUrl,
     required bool isYourStory,
+    required List<StoryModel> userStories,
     required BuildContext context,
   }) {
     return Padding(
@@ -34,9 +48,13 @@ class Stories extends StatelessWidget {
       child: Column(
         children: [
           GestureDetector(
-            onTap: isYourStory
-                ? () => openAddStoryScreen(context)
-                : null,
+            onTap: () {
+              if (isYourStory && userStories.isEmpty) {
+                openAddStoryScreen(context);
+              } else if (userStories.isNotEmpty) {
+                openStoryViewer(context, userStories);
+              }
+            },
             child: Stack(
               children: [
                 Container(
@@ -109,14 +127,13 @@ class Stories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Current user ki UID hasil karna.
+    // Current logged-in user ki UID.
     final String uid =
         FirebaseAuth.instance.currentUser!.uid;
 
     return SizedBox(
       height: 105,
       child: StreamBuilder<List<StoryModel>>(
-        // Firebase se active stories ki live stream.
         stream: StoryMethods().getActiveStories(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -140,42 +157,59 @@ class Stories extends StatelessWidget {
           final List<StoryModel> allStories =
               snapshot.data ?? [];
 
-          // Har user ki sirf ek story circle mein show karna.
-          final Map<String, StoryModel> uniqueStories = {};
-
-          StoryModel? myStory;
+          // Har user ki saari stories ko alag group karna.
+          final Map<String, List<StoryModel>> userStories = {};
 
           for (final story in allStories) {
-            if (story.uid == uid) {
-              myStory ??= story;
-            } else {
-              uniqueStories.putIfAbsent(
-                story.uid,
-                () => story,
-              );
-            }
+            userStories.putIfAbsent(
+              story.uid,
+              () => [],
+            );
+
+            userStories[story.uid]!.add(story);
           }
 
-          final List<StoryModel> otherStories =
-              uniqueStories.values.toList();
+          // Har user ki stories ko purani se nayi order mein rakhna.
+          for (final stories in userStories.values) {
+            stories.sort(
+              (a, b) => a.datePublished.compareTo(
+                b.datePublished,
+              ),
+            );
+          }
+
+          // Current user ki stories.
+          final List<StoryModel> myStories =
+              userStories[uid] ?? [];
+
+          // Current user ke ilawa doosre users.
+          final otherUserIds = userStories.keys
+              .where((storyUid) => storyUid != uid)
+              .toList();
 
           return ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              // Apna story circle hamesha sab se pehle.
+              // Apna story circle hamesha pehle show karna.
               buildStoryItem(
                 username: 'Your story',
-                photoUrl: myStory?.photoUrl ?? '',
+                photoUrl: myStories.isNotEmpty
+                    ? myStories.first.photoUrl
+                    : '',
                 isYourStory: true,
+                userStories: myStories,
                 context: context,
               ),
 
-              // Firebase se doosre users ki stories.
-              ...otherStories.map((story) {
+              // Doosre users ki stories.
+              ...otherUserIds.map((storyUid) {
+                final stories = userStories[storyUid]!;
+
                 return buildStoryItem(
-                  username: story.username,
-                  photoUrl: story.photoUrl,
+                  username: stories.first.username,
+                  photoUrl: stories.first.photoUrl,
                   isYourStory: false,
+                  userStories: stories,
                   context: context,
                 );
               }),
