@@ -10,7 +10,7 @@ import 'package:instagram/screens/story_viewer_screen.dart';
 class Stories extends StatelessWidget {
   const Stories({super.key});
 
-  // Apni story na hone par AddStoryScreen open karna.
+  // Add Story screen open karna.
   void openAddStoryScreen(BuildContext context) {
     Navigator.push(
       context,
@@ -48,6 +48,7 @@ class Stories extends StatelessWidget {
       child: Column(
         children: [
           GestureDetector(
+            // Main circle par click karne se story view hogi.
             onTap: () {
               if (isYourStory && userStories.isEmpty) {
                 openAddStoryScreen(context);
@@ -86,24 +87,30 @@ class Stories extends StatelessWidget {
                   ),
                 ),
 
-                // Sirf apni story par plus icon show karna.
+                // Plus icon ko separate clickable banana.
+                // Is par click karne se existing story view nahi hogi.
                 if (isYourStory)
                   Positioned(
                     right: 0,
                     bottom: 0,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.blue,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.black,
-                          width: 2,
+                    child: GestureDetector(
+                      onTap: () {
+                        openAddStoryScreen(context);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.blue,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.black,
+                            width: 2,
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Colors.white,
-                        size: 20,
+                        child: const Icon(
+                          Icons.add,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ),
                   ),
@@ -157,7 +164,7 @@ class Stories extends StatelessWidget {
           final List<StoryModel> allStories =
               snapshot.data ?? [];
 
-          // Har user ki saari stories ko alag group karna.
+          // Har user ki stories ko alag group karna.
           final Map<String, List<StoryModel>> userStories = {};
 
           for (final story in allStories) {
@@ -169,7 +176,7 @@ class Stories extends StatelessWidget {
             userStories[story.uid]!.add(story);
           }
 
-          // Har user ki stories ko purani se nayi order mein rakhna.
+          // Stories ko purani se nayi order mein rakhna.
           for (final stories in userStories.values) {
             stories.sort(
               (a, b) => a.datePublished.compareTo(
@@ -182,7 +189,7 @@ class Stories extends StatelessWidget {
           final List<StoryModel> myStories =
               userStories[uid] ?? [];
 
-          // Current user ke ilawa doosre users.
+          // Doosre users ki stories.
           final otherUserIds = userStories.keys
               .where((storyUid) => storyUid != uid)
               .toList();
@@ -190,7 +197,7 @@ class Stories extends StatelessWidget {
           return ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              // Apna story circle hamesha pehle show karna.
+              // Apni story sab se pehle show karna.
               buildStoryItem(
                 username: 'Your story',
                 photoUrl: myStories.isNotEmpty
