@@ -11,35 +11,72 @@ class StoryMethods {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  // Expired stories ko Firestore se delete karna.
+  Future<void> cleanupExpiredStories() async {
+    try {
+      // Sirf woh stories fetch karna jinki expiry guzar chuki hai.
+      final expiredStories = await _firestore
+          .collection('stories')
+          .where(
+            'expiresAt',
+            isLessThanOrEqualTo: Timestamp.now(),
+          )
+          .get();
+
+      // Agar koi expired story nahi hai to kuch nahi karna.
+      if (expiredStories.docs.isEmpty) {
+        return;
+      }
+
+      // Firestore batch mein maximum 500 operations hoti hain.
+      for (int i = 0; i < expiredStories.docs.length; i += 500) {
+        final batch = _firestore.batch();
+
+        final end = (i + 500 < expiredStories.docs.length)
+            ? i + 500
+            : expiredStories.docs.length;
+
+        // Batch mein expired story documents add karna.
+        for (final doc in expiredStories.docs.sublist(i, end)) {
+          batch.delete(doc.reference);
+        }
+
+        // Saare selected documents delete karna.
+        await batch.commit();
+      }
+
+      debugPrint(
+        '${expiredStories.docs.length} expired stories deleted',
+      );
+    } catch (error) {
+      // Cleanup fail ho to active stories ka stream band na ho.
+      debugPrint('Story cleanup error: $error');
+    }
+  }
+
   // Story ki image URL aur user details Firestore mein save karna.
   Future<String> uploadStory({
     required String imageUrl,
     required BuildContext context,
   }) async {
     try {
-      // Current logged-in user ki information UserProvider se lena.
       final user = Provider.of<UserProvider>(
         context,
         listen: false,
       ).user;
 
-      // Agar user information available nahi hai to upload rok dena.
       if (user == null || _auth.currentUser == null) {
         return 'User information not available';
       }
 
-      // Har story ke liye unique document ID generate karna.
       final String storyId =
           _firestore.collection('stories').doc().id;
 
-      // Story upload hone ka current time.
       final DateTime now = DateTime.now();
 
-      // Story ki expiry upload ke 24 hours baad hogi.
       final DateTime expiryTime =
           now.add(const Duration(hours: 24));
 
-      // StoryModel object create karna.
       final StoryModel story = StoryModel(
         storyId: storyId,
         uid: _auth.currentUser!.uid,
@@ -51,7 +88,6 @@ class StoryMethods {
         views: [],
       );
 
-      // Story ka data Firestore mein save karna.
       await _firestore
           .collection('stories')
           .doc(storyId)
@@ -64,7 +100,7 @@ class StoryMethods {
     }
   }
 
-  // Sirf un stories ko real-time fetch karna jo expire nahi hui.
+  // Active stories fetch karna aur stream update hone par cleanup chalana.
   Stream<List<StoryModel>> getActiveStories() {
     return _firestore
         .collection('stories')
@@ -73,43 +109,42 @@ class StoryMethods {
           isGreaterThan: Timestamp.now(),
         )
         .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            return StoryModel.fromJson(doc.data());
-          }).toList();
+        .asyncMap((snapshot) async {
+          // Firestore mein purani expired stories delete karna.
+          await cleanupExpiredStories();
+
+          // Sirf abhi bhi active stories return karna.
+          final now = DateTime.now();
+
+          return snapshot.docs
+              .map((doc) => StoryModel.fromJson(doc.data()))
+              .where((story) => story.expiresAt.isAfter(now))
+              .toList();
         });
   }
 
   // Story dekhne wale user ki UID views array mein save karna.
   Future<String> addStoryView(String storyId) async {
     try {
-      // Current logged-in user ki UID lena.
       final String currentUid = _auth.currentUser!.uid;
 
-      // Story ka Firestore document reference.
       final storyRef = _firestore
           .collection('stories')
           .doc(storyId);
 
-      // Story document fetch karna.
       final storySnapshot = await storyRef.get();
 
-      // Story exist nahi karti to view save nahi hoga.
       if (!storySnapshot.exists) {
         return 'Story not found';
       }
 
-      // Story owner ki UID check karna.
       final String ownerUid =
           storySnapshot.data()?['uid'] ?? '';
 
-      // Owner ka apna view count nahi karna.
       if (ownerUid == currentUid) {
         return 'Owner view skipped';
       }
 
-      // Viewer ki UID views array mein add karna.
-      // arrayUnion duplicate UID automatically prevent karta hai.
       await storyRef.update({
         'views': FieldValue.arrayUnion([currentUid]),
       });
@@ -124,22 +159,18 @@ class StoryMethods {
   // Current user ko sirf apni story delete karne dena.
   Future<String> deleteStory(String storyId) async {
     try {
-      // Current logged-in user ki UID.
       final String currentUid = _auth.currentUser!.uid;
 
-      // Requested story ka document fetch karna.
       final storyRef = _firestore
           .collection('stories')
           .doc(storyId);
 
       final storySnapshot = await storyRef.get();
 
-      // Agar story available nahi hai to delete nahi hogi.
       if (!storySnapshot.exists) {
         return 'Story not found';
       }
 
-      // Story ke owner ki UID check karna.
       final String ownerUid =
           storySnapshot.data()?['uid'] ?? '';
 
@@ -147,7 +178,6 @@ class StoryMethods {
         return 'You cannot delete another user story';
       }
 
-      // Owner ki story Firestore se delete karna.
       await storyRef.delete();
 
       return 'success';
