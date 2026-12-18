@@ -92,80 +92,81 @@ class PostMethods {
     }
   }
 
-  // NEW: Post ko sirf uska owner delete kar sakta hai.
+  // NEW: Post owner verify karke post delete karna.
   Future<void> deletePost(String postId) async {
-    // Current logged-in user ki UID lena.
-    final currentUser = _auth.currentUser;
+    try {
+      // Current logged-in user ki UID lena.
+      final currentUser = _auth.currentUser;
 
-    if (currentUser == null) {
-      throw Exception('Please login first.');
-    }
-
-    final String currentUid = currentUser.uid;
-
-    // Firestore se post ka document reference lena.
-    final postRef = _firestore.collection('posts').doc(postId);
-
-    // Delete karne se pehle post ki information check karna.
-    final postSnapshot = await postRef.get();
-
-    if (!postSnapshot.exists) {
-      throw Exception('Post does not exist.');
-    }
-
-    // Ownership verify karna.
-    final postData = postSnapshot.data();
-
-    if (postData == null || postData['uid'] != currentUid) {
-      throw Exception('You are not allowed to delete this post.');
-    }
-
-    // Post ke comments fetch karna.
-    final commentsSnapshot = await postRef
-        .collection('comments')
-        .get();
-
-    // Firestore batch mein maximum 500 operations rakhna.
-    for (int i = 0; i < commentsSnapshot.docs.length; i += 500) {
-      final batch = _firestore.batch();
-
-      final end = (i + 500 < commentsSnapshot.docs.length)
-          ? i + 500
-          : commentsSnapshot.docs.length;
-
-      for (int j = i; j < end; j++) {
-        batch.delete(commentsSnapshot.docs[j].reference);
+      if (currentUser == null) {
+        throw Exception('Please login first.');
       }
 
-      await batch.commit();
-    }
+      // Firestore se post document ka reference lena.
+      final postRef = _firestore.collection('posts').doc(postId);
 
-    // Users ki savedPosts list se deleted post ka ID remove karna.
-    final savedUsersSnapshot = await _firestore
-        .collection('users')
-        .where('savedPosts', arrayContains: postId)
-        .get();
+      // Check karna ke post exist karti hai ya nahi.
+      final postSnapshot = await postRef.get();
 
-    for (int i = 0; i < savedUsersSnapshot.docs.length; i += 500) {
-      final batch = _firestore.batch();
+      if (!postSnapshot.exists) {
+        throw Exception('Post does not exist.');
+      }
 
-      final end = (i + 500 < savedUsersSnapshot.docs.length)
-          ? i + 500
-          : savedUsersSnapshot.docs.length;
+      // Post ke original owner ki UID check karna.
+      final postOwnerUid = postSnapshot.data()?['uid'];
 
-      for (int j = i; j < end; j++) {
-        batch.update(
-          savedUsersSnapshot.docs[j].reference,
-          {
+      // Sirf post owner ko delete karne ki permission hogi.
+      if (postOwnerUid != currentUser.uid) {
+        throw Exception('You are not allowed to delete this post.');
+      }
+
+      // Post ke comments ko 500 ke batches mein delete karna.
+      final commentsRef = postRef.collection('comments');
+
+      while (true) {
+        final commentsSnapshot = await commentsRef.limit(500).get();
+
+        if (commentsSnapshot.docs.isEmpty) {
+          break;
+        }
+
+        final commentsBatch = _firestore.batch();
+
+        for (final comment in commentsSnapshot.docs) {
+          commentsBatch.delete(comment.reference);
+        }
+
+        await commentsBatch.commit();
+      }
+
+      // Jin users ne post save ki hai unki savedPosts list se ID remove karna.
+      final savedByUsers = await _firestore
+          .collection('users')
+          .where('savedPosts', arrayContains: postId)
+          .get();
+
+      // Firestore batch ki limit 500 operations hai.
+      for (int i = 0; i < savedByUsers.docs.length; i += 500) {
+        final batch = _firestore.batch();
+
+        final end = (i + 500 < savedByUsers.docs.length)
+            ? i + 500
+            : savedByUsers.docs.length;
+
+        for (final userDoc in savedByUsers.docs.sublist(i, end)) {
+          batch.update(userDoc.reference, {
             'savedPosts': FieldValue.arrayRemove([postId]),
-          },
-        );
+          });
+        }
+
+        await batch.commit();
       }
 
-      await batch.commit();
+      // Aakhir mein main post document delete karna.
+      await postRef.delete();
+    } catch (error) {
+      debugPrint('Delete post error: $error');
+      rethrow;
     }
-
-    // Comments aur saved references cleanup hone ke baad post delete karna.
-    await postRef.delete();
   }
 }
