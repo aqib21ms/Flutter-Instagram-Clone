@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:instagram/models/story.dart';
+import 'package:instagram/resources/story_methods.dart';
 
 class StoryViewerScreen extends StatefulWidget {
   final List<StoryModel> stories;
@@ -22,11 +23,32 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
   int currentIndex = 0;
 
+  // Current story ka view Firestore mein save karna.
+  Future<void> recordStoryView(int index) async {
+    if (index < 0 || index >= widget.stories.length) {
+      return;
+    }
+
+    final storyId = widget.stories[index].storyId;
+
+    final result = await StoryMethods().addStoryView(storyId);
+
+    if (result != 'success' &&
+        result != 'Owner view skipped') {
+      debugPrint('Story view result: $result');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
 
     _pageController = PageController();
+
+    // Viewer open hote hi first story ka view record karna.
+    if (widget.stories.isNotEmpty) {
+      recordStoryView(0);
+    }
   }
 
   @override
@@ -56,6 +78,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                 setState(() {
                   currentIndex = index;
                 });
+
+                // Nayi story open hone par uska view save karna.
+                recordStoryView(index);
               },
               itemBuilder: (context, index) {
                 final story = widget.stories[index];
