@@ -80,6 +80,47 @@ class StoryMethods {
         });
   }
 
+  // Story dekhne wale user ki UID views array mein save karna.
+  Future<String> addStoryView(String storyId) async {
+    try {
+      // Current logged-in user ki UID lena.
+      final String currentUid = _auth.currentUser!.uid;
+
+      // Story ka Firestore document reference.
+      final storyRef = _firestore
+          .collection('stories')
+          .doc(storyId);
+
+      // Story document fetch karna.
+      final storySnapshot = await storyRef.get();
+
+      // Story exist nahi karti to view save nahi hoga.
+      if (!storySnapshot.exists) {
+        return 'Story not found';
+      }
+
+      // Story owner ki UID check karna.
+      final String ownerUid =
+          storySnapshot.data()?['uid'] ?? '';
+
+      // Owner ka apna view count nahi karna.
+      if (ownerUid == currentUid) {
+        return 'Owner view skipped';
+      }
+
+      // Viewer ki UID views array mein add karna.
+      // arrayUnion duplicate UID automatically prevent karta hai.
+      await storyRef.update({
+        'views': FieldValue.arrayUnion([currentUid]),
+      });
+
+      return 'success';
+    } catch (error) {
+      debugPrint('Add story view error: $error');
+      return error.toString();
+    }
+  }
+
   // Current user ko sirf apni story delete karne dena.
   Future<String> deleteStory(String storyId) async {
     try {
@@ -99,7 +140,8 @@ class StoryMethods {
       }
 
       // Story ke owner ki UID check karna.
-      final String ownerUid = storySnapshot.data()?['uid'] ?? '';
+      final String ownerUid =
+          storySnapshot.data()?['uid'] ?? '';
 
       if (ownerUid != currentUid) {
         return 'You cannot delete another user story';
