@@ -92,7 +92,7 @@ class PostMethods {
     }
   }
 
-  // NEW: Post owner verify karke post delete karna.
+  // Post owner verify karke post delete karna.
   Future<void> deletePost(String postId) async {
     try {
       // Current logged-in user ki UID lena.
@@ -166,6 +166,44 @@ class PostMethods {
       await postRef.delete();
     } catch (error) {
       debugPrint('Delete post error: $error');
+      rethrow;
+    }
+  }
+
+  // NEW: Post caption ko Firestore mein update karna.
+  Future<void> updatePostCaption({
+    required String postId,
+    required String newCaption,
+  }) async {
+    try {
+      // Current logged-in user check karna.
+      final currentUser = _auth.currentUser;
+
+      if (currentUser == null) {
+        throw Exception('Please login first.');
+      }
+
+      // Post ka reference lena.
+      final postRef = _firestore.collection('posts').doc(postId);
+
+      // Post ka existing data fetch karna.
+      final postSnapshot = await postRef.get();
+
+      if (!postSnapshot.exists) {
+        throw Exception('Post does not exist.');
+      }
+
+      // Check karna ke current user post ka owner hai.
+      if (postSnapshot.data()?['uid'] != currentUser.uid) {
+        throw Exception('You are not allowed to edit this post.');
+      }
+
+      // Firestore mein description update karna.
+      await postRef.update({
+        'description': newCaption.trim(),
+      });
+    } catch (error) {
+      debugPrint('Update caption error: $error');
       rethrow;
     }
   }
