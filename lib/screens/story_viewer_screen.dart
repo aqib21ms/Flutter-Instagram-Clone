@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/models/story.dart';
 import 'package:instagram/resources/story_methods.dart';
@@ -18,18 +19,21 @@ class StoryViewerScreen extends StatefulWidget {
 }
 
 class _StoryViewerScreenState extends State<StoryViewerScreen> {
-  // Current story ka page track karna.
   late PageController _pageController;
 
+  // Stories ki local list taake delete hone par UI update ho.
+  late List<StoryModel> _stories;
+
   int currentIndex = 0;
+  bool isDeleting = false;
 
   // Current story ka view Firestore mein save karna.
   Future<void> recordStoryView(int index) async {
-    if (index < 0 || index >= widget.stories.length) {
+    if (index < 0 || index >= _stories.length) {
       return;
     }
 
-    final storyId = widget.stories[index].storyId;
+    final storyId = _stories[index].storyId;
 
     final result = await StoryMethods().addStoryView(storyId);
 
@@ -44,9 +48,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     super.initState();
 
     _pageController = PageController();
+    _stories = List.from(widget.stories);
 
-    // Viewer open hote hi first story ka view record karna.
-    if (widget.stories.isNotEmpty) {
+    if (_stories.isNotEmpty) {
       recordStoryView(0);
     }
   }
@@ -57,33 +61,119 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     super.dispose();
   }
 
+  // Confirmation dialog ke baad story delete karna.
+  Future<void> deleteCurrentStory() async {
+    if (isDeleting || _stories.isEmpty) return;
+
+    final story = _stories[currentIndex];
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Delete Story?'),
+          content: const Text(
+            'Are you sure you want to delete this story?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context, true);
+              },
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true || !mounted) return;
+
+    setState(() {
+      isDeleting = true;
+    });
+
+    final result =
+        await StoryMethods().deleteStory(story.storyId);
+
+    if (!mounted) return;
+
+    if (result == 'success') {
+      setState(() {
+        _stories.removeAt(currentIndex);
+        isDeleting = false;
+
+        if (currentIndex >= _stories.length) {
+          currentIndex = _stories.length - 1;
+        }
+      });
+
+      // Agar koi story baqi nahi to viewer close karna.
+      if (_stories.isEmpty) {
+        Navigator.pop(context);
+        return;
+      }
+
+      // Next available story par jana.
+      _pageController.jumpToPage(currentIndex);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Story deleted successfully'),
+        ),
+      );
+    } else {
+      setState(() {
+        isDeleting = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not delete story: $result'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (widget.stories.isEmpty) {
+    if (_stories.isEmpty) {
       return const Scaffold(
         backgroundColor: Colors.black,
       );
     }
+
+    // Check karna ke current story logged-in user ki hai.
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    final isOwnStory = _stories[currentIndex].uid == currentUid;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(
           children: [
-            // PageView se stories ko swipe karke dekhna.
+            // Stories ko swipe karke dekhna.
             PageView.builder(
               controller: _pageController,
-              itemCount: widget.stories.length,
+              itemCount: _stories.length,
               onPageChanged: (index) {
                 setState(() {
                   currentIndex = index;
                 });
 
-                // Nayi story open hone par uska view save karna.
                 recordStoryView(index);
               },
               itemBuilder: (context, index) {
-                final story = widget.stories[index];
+                final story = _stories[index];
 
                 return Center(
                   child: Image.network(
@@ -127,7 +217,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               right: 10,
               child: Row(
                 children: List.generate(
-                  widget.stories.length,
+                  _stories.length,
                   (index) {
                     return Expanded(
                       child: Container(
@@ -148,7 +238,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               ),
             ),
 
-            // Username, profile picture aur close button.
+            // Username, profile picture, delete aur close buttons.
             Positioned(
               top: 25,
               left: 12,
@@ -158,26 +248,48 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                   CircleAvatar(
                     radius: 18,
                     backgroundImage:
-                        widget.stories[currentIndex].photoUrl.isNotEmpty
+                        _stories[currentIndex].photoUrl.isNotEmpty
                             ? NetworkImage(
-                                widget.stories[currentIndex].photoUrl,
+                                _stories[currentIndex].photoUrl,
                               )
                             : null,
-                    child:
-                        widget.stories[currentIndex].photoUrl.isEmpty
-                            ? const Icon(Icons.person)
-                            : null,
+                    child: _stories[currentIndex].photoUrl.isEmpty
+                        ? const Icon(Icons.person)
+                        : null,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      widget.stories[currentIndex].username,
+                      _stories[currentIndex].username,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
+
+                  // Delete icon sirf apni story par show hoga.
+                  if (isOwnStory)
+                    IconButton(
+                      onPressed:
+                          isDeleting ? null : deleteCurrentStory,
+                      icon: isDeleting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.delete_outline,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                    ),
+
+                  // Viewer close button.
                   IconButton(
                     onPressed: () {
                       Navigator.pop(context);
