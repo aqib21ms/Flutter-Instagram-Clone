@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/screens/comments_screen.dart';
 import 'package:instagram/screens/profile_screen.dart';
+import 'package:instagram/resources/post_methods.dart';
 
 class PostCard extends StatefulWidget {
   final String postId;
@@ -34,6 +35,9 @@ class _PostCardState extends State<PostCard> {
   bool isSaveLoading = false;
   bool isLikeLoading = false;
   bool isSaved = false;
+
+  // NEW: Delete operation ke waqt loading control karna.
+  bool isDeleteLoading = false;
 
   String get currentUid => FirebaseAuth.instance.currentUser!.uid;
 
@@ -197,6 +201,78 @@ class _PostCardState extends State<PostCard> {
         .map((snapshot) => snapshot.docs.length);
   }
 
+  // NEW: Delete se pehle user se confirmation lena.
+  Future<void> confirmDeletePost() async {
+    final bool? shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Post'),
+          content: const Text(
+            'Are you sure you want to delete this post? '
+            'This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true || !mounted) return;
+
+    await deletePost();
+  }
+
+  // NEW: PostMethods ke through Firebase se post delete karna.
+  Future<void> deletePost() async {
+    if (isDeleteLoading) return;
+
+    setState(() {
+      isDeleteLoading = true;
+    });
+
+    try {
+      await PostMethods().deletePost(widget.postId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Post deleted successfully.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Post deletion failed: $error'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isDeleteLoading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Post owner ki latest information fetch karna.
@@ -248,13 +324,35 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
 
-              trailing: IconButton(
-                onPressed: () {},
-                icon: const Icon(
-                  Icons.more_vert,
-                  color: Colors.white,
-                ),
-              ),
+              // NEW: Delete menu sirf post owner ko show karna.
+              trailing: widget.uid == currentUid
+                  ? PopupMenuButton<String>(
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: Colors.white,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'delete') {
+                          confirmDeletePost();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                              ),
+                              SizedBox(width: 10),
+                              Text('Delete Post'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
             ),
 
             // Post image.

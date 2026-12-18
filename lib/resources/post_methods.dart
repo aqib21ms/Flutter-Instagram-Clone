@@ -48,34 +48,28 @@ class PostMethods {
     return res;
   }
 
-  // NEW: Current user ki saved posts Firebase se fetch karega.
+  // Current user ki saved posts Firebase se fetch karega.
   Future<List<PostModel>> getSavedPosts() async {
     try {
-      // Current logged-in user ki UID.
       final String uid = _auth.currentUser!.uid;
 
-      // User document se savedPosts array fetch karna.
       final userSnapshot = await _firestore
           .collection('users')
           .doc(uid)
           .get();
 
-      // Agar user document available nahi hai to empty list return hogi.
       if (!userSnapshot.exists) {
         return [];
       }
 
-      // Saved post IDs ko list mein convert karna.
       final List<String> savedPostIds = List<String>.from(
         userSnapshot.data()?['savedPosts'] ?? [],
       );
 
-      // Agar user ne koi post save nahi ki to empty list.
       if (savedPostIds.isEmpty) {
         return [];
       }
 
-      // Har saved post ki details fetch karna.
       final List<PostModel> savedPosts = [];
 
       for (String postId in savedPostIds) {
@@ -84,7 +78,6 @@ class PostMethods {
             .doc(postId)
             .get();
 
-        // Sirf existing posts ko list mein add karna.
         if (postSnapshot.exists && postSnapshot.data() != null) {
           savedPosts.add(
             PostModel.fromJson(postSnapshot.data()!),
@@ -93,10 +86,86 @@ class PostMethods {
       }
 
       return savedPosts;
-
     } catch (error) {
       debugPrint('Get saved posts error: $error');
       rethrow;
     }
+  }
+
+  // NEW: Post ko sirf uska owner delete kar sakta hai.
+  Future<void> deletePost(String postId) async {
+    // Current logged-in user ki UID lena.
+    final currentUser = _auth.currentUser;
+
+    if (currentUser == null) {
+      throw Exception('Please login first.');
+    }
+
+    final String currentUid = currentUser.uid;
+
+    // Firestore se post ka document reference lena.
+    final postRef = _firestore.collection('posts').doc(postId);
+
+    // Delete karne se pehle post ki information check karna.
+    final postSnapshot = await postRef.get();
+
+    if (!postSnapshot.exists) {
+      throw Exception('Post does not exist.');
+    }
+
+    // Ownership verify karna.
+    final postData = postSnapshot.data();
+
+    if (postData == null || postData['uid'] != currentUid) {
+      throw Exception('You are not allowed to delete this post.');
+    }
+
+    // Post ke comments fetch karna.
+    final commentsSnapshot = await postRef
+        .collection('comments')
+        .get();
+
+    // Firestore batch mein maximum 500 operations rakhna.
+    for (int i = 0; i < commentsSnapshot.docs.length; i += 500) {
+      final batch = _firestore.batch();
+
+      final end = (i + 500 < commentsSnapshot.docs.length)
+          ? i + 500
+          : commentsSnapshot.docs.length;
+
+      for (int j = i; j < end; j++) {
+        batch.delete(commentsSnapshot.docs[j].reference);
+      }
+
+      await batch.commit();
+    }
+
+    // Users ki savedPosts list se deleted post ka ID remove karna.
+    final savedUsersSnapshot = await _firestore
+        .collection('users')
+        .where('savedPosts', arrayContains: postId)
+        .get();
+
+    for (int i = 0; i < savedUsersSnapshot.docs.length; i += 500) {
+      final batch = _firestore.batch();
+
+      final end = (i + 500 < savedUsersSnapshot.docs.length)
+          ? i + 500
+          : savedUsersSnapshot.docs.length;
+
+      for (int j = i; j < end; j++) {
+        batch.update(
+          savedUsersSnapshot.docs[j].reference,
+          {
+            'savedPosts': FieldValue.arrayRemove([postId]),
+          },
+        );
+      }
+
+      await batch.commit();
+    }
+
+    // Comments aur saved references cleanup hone ke baad post delete karna.
+    await postRef.delete();
   }
 }
