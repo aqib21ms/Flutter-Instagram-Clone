@@ -36,8 +36,9 @@ class _PostCardState extends State<PostCard> {
   bool isLikeLoading = false;
   bool isSaved = false;
 
-  // NEW: Delete operation ke waqt loading control karna.
+  // Delete aur Edit operations ke loading controls.
   bool isDeleteLoading = false;
+  bool isCaptionLoading = false;
 
   String get currentUid => FirebaseAuth.instance.currentUser!.uid;
 
@@ -201,7 +202,7 @@ class _PostCardState extends State<PostCard> {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  // NEW: Delete se pehle user se confirmation lena.
+  // Delete se pehle user se confirmation lena.
   Future<void> confirmDeletePost() async {
     final bool? shouldDelete = await showDialog<bool>(
       context: context,
@@ -238,7 +239,7 @@ class _PostCardState extends State<PostCard> {
     await deletePost();
   }
 
-  // NEW: PostMethods ke through Firebase se post delete karna.
+  // PostMethods ke through Firebase se post delete karna.
   Future<void> deletePost() async {
     if (isDeleteLoading) return;
 
@@ -268,6 +269,105 @@ class _PostCardState extends State<PostCard> {
       if (mounted) {
         setState(() {
           isDeleteLoading = false;
+        });
+      }
+    }
+  }
+
+  // NEW: Existing caption ko edit karne ke liye dialog open karna.
+  Future<void> editCaption() async {
+    if (isCaptionLoading) return;
+
+    // Existing caption TextField mein load karna.
+    final captionController = TextEditingController(
+      text: widget.caption,
+    );
+
+    // Dialog se updated caption receive karna.
+    final String? newCaption = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Edit Caption'),
+          content: TextField(
+            controller: captionController,
+            maxLines: 5,
+            minLines: 1,
+            maxLength: 2200,
+            decoration: const InputDecoration(
+              hintText: 'Write your caption...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(
+                  dialogContext,
+                  captionController.text.trim(),
+                );
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // Dialog band hone ke baad controller dispose karna.
+    captionController.dispose();
+
+    if (newCaption == null || !mounted) return;
+
+    // Empty caption allow nahi karni.
+    if (newCaption.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Caption cannot be empty.'),
+        ),
+      );
+      return;
+    }
+
+    // Agar caption change nahi hui to update ki zaroorat nahi.
+    if (newCaption == widget.caption.trim()) return;
+
+    setState(() {
+      isCaptionLoading = true;
+    });
+
+    try {
+      // PostMethods ke through Firestore mein caption update karna.
+      await PostMethods().updatePostCaption(
+        postId: widget.postId,
+        newCaption: newCaption,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Caption updated successfully.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Caption update failed: $error'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isCaptionLoading = false;
         });
       }
     }
@@ -324,7 +424,7 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
 
-              // NEW: Delete menu sirf post owner ko show karna.
+              // Delete aur Edit Caption options sirf owner ko show karna.
               trailing: widget.uid == currentUid
                   ? PopupMenuButton<String>(
                       icon: const Icon(
@@ -332,11 +432,26 @@ class _PostCardState extends State<PostCard> {
                         color: Colors.white,
                       ),
                       onSelected: (value) {
-                        if (value == 'delete') {
+                        if (value == 'edit') {
+                          editCaption();
+                        } else if (value == 'delete') {
                           confirmDeletePost();
                         }
                       },
                       itemBuilder: (context) => [
+                        const PopupMenuItem<String>(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.edit_outlined,
+                                color: Colors.blue,
+                              ),
+                              SizedBox(width: 10),
+                              Text('Edit Caption'),
+                            ],
+                          ),
+                        ),
                         const PopupMenuItem<String>(
                           value: 'delete',
                           child: Row(
@@ -459,7 +574,7 @@ class _PostCardState extends State<PostCard> {
               },
             ),
 
-            // Caption ke saath latest username show karna.
+            // Caption show karna.
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 5, 12, 15),
               child: Text(
