@@ -36,7 +36,6 @@ class _PostCardState extends State<PostCard> {
   bool isLikeLoading = false;
   bool isSaved = false;
 
-  // Delete aur Edit operations ke loading controls.
   bool isDeleteLoading = false;
   bool isCaptionLoading = false;
 
@@ -47,7 +46,7 @@ class _PostCardState extends State<PostCard> {
   DocumentReference<Map<String, dynamic>> get userRef =>
       FirebaseFirestore.instance.collection('users').doc(currentUid);
 
-  // Post owner ki latest profile information ka real-time stream.
+  // Post owner ki latest profile information real-time fetch karna.
   Stream<DocumentSnapshot<Map<String, dynamic>>> get postOwnerStream {
     return FirebaseFirestore.instance
         .collection('users')
@@ -202,16 +201,21 @@ class _PostCardState extends State<PostCard> {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  // Delete se pehle user se confirmation lena.
+  // Delete se pehle confirmation lena.
   Future<void> confirmDeletePost() async {
     final bool? shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Delete Post'),
+          backgroundColor: const Color(0xFF262626),
+          title: const Text(
+            'Delete Post',
+            style: TextStyle(color: Colors.white),
+          ),
           content: const Text(
             'Are you sure you want to delete this post? '
             'This action cannot be undone.',
+            style: TextStyle(color: Colors.white70),
           ),
           actions: [
             TextButton(
@@ -274,28 +278,32 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // NEW: Existing caption ko edit karne ke liye dialog open karna.
+  // Existing caption edit karne ke liye dialog open karna.
   Future<void> editCaption() async {
     if (isCaptionLoading) return;
 
-    // Existing caption TextField mein load karna.
     final captionController = TextEditingController(
       text: widget.caption,
     );
 
-    // Dialog se updated caption receive karna.
     final String? newCaption = await showDialog<String>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Edit Caption'),
+          backgroundColor: const Color(0xFF262626),
+          title: const Text(
+            'Edit Caption',
+            style: TextStyle(color: Colors.white),
+          ),
           content: TextField(
             controller: captionController,
             maxLines: 5,
             minLines: 1,
             maxLength: 2200,
+            style: const TextStyle(color: Colors.white),
             decoration: const InputDecoration(
               hintText: 'Write your caption...',
+              hintStyle: TextStyle(color: Colors.grey),
               border: OutlineInputBorder(),
             ),
           ),
@@ -320,12 +328,10 @@ class _PostCardState extends State<PostCard> {
       },
     );
 
-    // Dialog band hone ke baad controller dispose karna.
     captionController.dispose();
 
     if (newCaption == null || !mounted) return;
 
-    // Empty caption allow nahi karni.
     if (newCaption.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -335,7 +341,6 @@ class _PostCardState extends State<PostCard> {
       return;
     }
 
-    // Agar caption change nahi hui to update ki zaroorat nahi.
     if (newCaption == widget.caption.trim()) return;
 
     setState(() {
@@ -343,7 +348,6 @@ class _PostCardState extends State<PostCard> {
     });
 
     try {
-      // PostMethods ke through Firestore mein caption update karna.
       await PostMethods().updatePostCaption(
         postId: widget.postId,
         newCaption: newCaption,
@@ -373,15 +377,86 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
+  // Reusable icon button: saare post actions ki styling consistent rakhna.
+  Widget buildActionButton({
+    required IconData icon,
+    required VoidCallback? onPressed,
+    Color color = Colors.white,
+    double size = 27,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      padding: const EdgeInsets.all(8),
+      constraints: const BoxConstraints(
+        minWidth: 42,
+        minHeight: 42,
+      ),
+      visualDensity: VisualDensity.compact,
+      icon: Icon(
+        icon,
+        color: color,
+        size: size,
+      ),
+    );
+  }
+
+  // Post image ke liye loading aur error UI.
+  Widget buildPostImage() {
+    return Image.network(
+      widget.imageUrl,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+
+        return Container(
+          height: 350,
+          color: const Color(0xFF1C1C1C),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: Colors.blue,
+              value: loadingProgress.expectedTotalBytes != null
+                  ? loadingProgress.cumulativeBytesLoaded /
+                      loadingProgress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          height: 350,
+          width: double.infinity,
+          color: const Color(0xFF1C1C1C),
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.grey,
+                  size: 42,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Unable to load image',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Post owner ki latest information fetch karna.
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: postOwnerStream,
       builder: (context, userSnapshot) {
         final userData = userSnapshot.data?.data();
 
-        // Latest username aur photo URL use karna.
         final latestUsername =
             userData?['username'] ?? widget.username;
 
@@ -394,41 +469,54 @@ class _PostCardState extends State<PostCard> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Updated profile picture aur username.
-            ListTile(
-              leading: GestureDetector(
-                onTap: openUserProfile,
-                child: CircleAvatar(
-                  backgroundColor: Colors.grey[800],
-                  backgroundImage: latestPhotoUrl.isNotEmpty
-                      ? NetworkImage(latestPhotoUrl)
-                      : null,
-                  child: latestPhotoUrl.isEmpty
-                      ? Text(
-                          latestInitial,
-                          style: const TextStyle(color: Colors.white),
-                        )
-                      : null,
-                ),
+            // Header: profile picture, username aur owner menu.
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
               ),
-
-              // Latest username par click karne se profile open hogi.
-              title: GestureDetector(
-                onTap: openUserProfile,
-                child: Text(
-                  latestUsername,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: openUserProfile,
+                    child: CircleAvatar(
+                      radius: 19,
+                      backgroundColor: Colors.grey[800],
+                      backgroundImage: latestPhotoUrl.isNotEmpty
+                          ? NetworkImage(latestPhotoUrl)
+                          : null,
+                      child: latestPhotoUrl.isEmpty
+                          ? Text(
+                              latestInitial,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
-                ),
-              ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: openUserProfile,
+                      child: Text(
+                        latestUsername,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
 
-              // Delete aur Edit Caption options sirf owner ko show karna.
-              trailing: widget.uid == currentUid
-                  ? PopupMenuButton<String>(
+                  // Edit/Delete menu sirf post owner ko show karna.
+                  if (widget.uid == currentUid)
+                    PopupMenuButton<String>(
+                      color: const Color(0xFF262626),
                       icon: const Icon(
-                        Icons.more_vert,
+                        Icons.more_horiz,
                         color: Colors.white,
                       ),
                       onSelected: (value) {
@@ -448,7 +536,10 @@ class _PostCardState extends State<PostCard> {
                                 color: Colors.blue,
                               ),
                               SizedBox(width: 10),
-                              Text('Edit Caption'),
+                              Text(
+                                'Edit Caption',
+                                style: TextStyle(color: Colors.white),
+                              ),
                             ],
                           ),
                         ),
@@ -461,86 +552,65 @@ class _PostCardState extends State<PostCard> {
                                 color: Colors.red,
                               ),
                               SizedBox(width: 10),
-                              Text('Delete Post'),
+                              Text(
+                                'Delete Post',
+                                style: TextStyle(color: Colors.white),
+                              ),
                             ],
                           ),
                         ),
                       ],
-                    )
-                  : const SizedBox.shrink(),
-            ),
-
-            // Post image.
-            Image.network(
-              widget.imageUrl,
-              width: double.infinity,
-              height: 350,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  height: 350,
-                  color: Colors.grey[900],
-                  child: const Center(
-                    child: Icon(
-                      Icons.broken_image,
-                      color: Colors.white,
-                      size: 40,
                     ),
-                  ),
-                );
-              },
+                ],
+              ),
             ),
 
-            // Like, Comment, Share aur Save buttons.
+            // Main post image with loading and error handling.
+            buildPostImage(),
+
+            // Like, Comment, Share aur Save actions.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 3,
+              ),
               child: Row(
                 children: [
-                  IconButton(
+                  buildActionButton(
+                    icon: isLiked
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    color: isLiked ? Colors.red : Colors.white,
                     onPressed: isLikeLoading ? null : toggleLike,
-                    icon: Icon(
-                      isLiked ? Icons.favorite : Icons.favorite_border,
-                      color: isLiked ? Colors.red : Colors.white,
-                    ),
                   ),
-
-                  IconButton(
+                  buildActionButton(
+                    icon: Icons.mode_comment_outlined,
                     onPressed: openCommentsScreen,
-                    icon: const Icon(
-                      Icons.mode_comment_outlined,
-                      color: Colors.white,
-                    ),
                   ),
-
-                  IconButton(
+                  buildActionButton(
+                    icon: Icons.send_outlined,
                     onPressed: () {},
-                    icon: const Icon(
-                      Icons.send_outlined,
-                      color: Colors.white,
-                    ),
                   ),
-
                   const Spacer(),
-
-                  IconButton(
+                  buildActionButton(
+                    icon: isSaved
+                        ? Icons.bookmark
+                        : Icons.bookmark_border,
                     onPressed: isSaveLoading ? null : toggleSave,
-                    icon: Icon(
-                      isSaved ? Icons.bookmark : Icons.bookmark_border,
-                      color: Colors.white,
-                    ),
                   ),
                 ],
               ),
             ),
 
-            // Total likes show karna.
+            // Likes count ko clear aur bold style mein show karna.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 13),
               child: Text(
                 '${widget.likedBy.length} likes',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
                 ),
               ),
             ),
@@ -556,9 +626,10 @@ class _PostCardState extends State<PostCard> {
                 }
 
                 return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
+                  padding: const EdgeInsets.only(
+                    left: 13,
+                    right: 13,
+                    top: 5,
                   ),
                   child: GestureDetector(
                     onTap: openCommentsScreen,
@@ -574,13 +645,35 @@ class _PostCardState extends State<PostCard> {
               },
             ),
 
-            // Caption show karna.
+            // Caption mein username bold aur caption normal show karna.
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 5, 12, 15),
-              child: Text(
-                '$latestUsername ${widget.caption}',
-                style: const TextStyle(color: Colors.white),
+              padding: const EdgeInsets.fromLTRB(13, 7, 13, 15),
+              child: RichText(
+                text: TextSpan(
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: '$latestUsername ',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    TextSpan(
+                      text: widget.caption,
+                    ),
+                  ],
+                ),
               ),
+            ),
+
+            // Posts ke darmiyan subtle divider.
+            const Divider(
+              color: Color(0xFF292929),
+              height: 1,
+              thickness: 0.5,
             ),
           ],
         );
