@@ -17,13 +17,18 @@ class ProfileScreen extends StatelessWidget {
     this.uid,
   });
 
+  // Profile screen ke common colors.
+  static const Color backgroundColor = Colors.black;
+  static const Color cardColor = Color(0xFF262626);
+  static const Color accentColor = Color(0xFF0095F6);
+
   // Logout se pehle user se confirmation lena.
   Future<void> confirmLogout(BuildContext context) async {
     final bool? shouldLogout = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.grey[900],
+          backgroundColor: cardColor,
           title: const Text(
             'Logout',
             style: TextStyle(color: Colors.white),
@@ -56,11 +61,9 @@ class ProfileScreen extends StatelessWidget {
     if (shouldLogout != true || !context.mounted) return;
 
     try {
-      // Firebase se current user ko sign out karna.
       await FirebaseAuth.instance.signOut();
 
       // Logout ke baad purani navigation routes clear karna.
-      // AuthWrapper root par LoginScreen show karega.
       if (context.mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -75,13 +78,152 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
+  // Profile statistics ki reusable styling.
+  Widget profileCount(int count, String label) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$count',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 13,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Profile action button ki common styling.
+  Widget profileActionButton({
+    required String title,
+    required VoidCallback onPressed,
+    IconData? icon,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: icon != null
+          ? Icon(icon, size: 17, color: Colors.white)
+          : const SizedBox.shrink(),
+      label: Text(
+        title,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+      ),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: cardColor,
+        side: BorderSide.none,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(9),
+        ),
+      ),
+    );
+  }
+
+  // Profile picture ki reusable UI.
+  Widget buildProfileAvatar({
+    required String username,
+    required String photoUrl,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFFFFB347),
+            Color(0xFFFF5F6D),
+            Color(0xFFC13584),
+            Color(0xFF833AB4),
+          ],
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: backgroundColor,
+        ),
+        child: CircleAvatar(
+          radius: 43,
+          backgroundColor: Colors.grey[800],
+          backgroundImage: photoUrl.isNotEmpty
+              ? NetworkImage(photoUrl)
+              : null,
+          child: photoUrl.isEmpty
+              ? Text(
+                  username.isNotEmpty
+                      ? username[0].toUpperCase()
+                      : '?',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  // Profile grid image ke liye loading aur error UI.
+  Widget buildPostGridImage(String imageUrl) {
+    return Image.network(
+      imageUrl,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+
+        return Container(
+          color: cardColor,
+          child: const Center(
+            child: SizedBox(
+              height: 22,
+              width: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: accentColor,
+              ),
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          color: cardColor,
+          child: const Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              color: Colors.grey,
+              size: 28,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
     if (currentUid == null) {
       return const Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: backgroundColor,
         body: Center(
           child: Text(
             'Please login first',
@@ -105,13 +247,24 @@ class ProfileScreen extends StatelessWidget {
         .snapshots();
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: backgroundColor,
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: userStream,
         builder: (context, userSnapshot) {
           if (userSnapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: Colors.white),
+              child: CircularProgressIndicator(
+                color: accentColor,
+              ),
+            );
+          }
+
+          if (userSnapshot.hasError) {
+            return const Center(
+              child: Text(
+                'Unable to load profile',
+                style: TextStyle(color: Colors.white),
+              ),
             );
           }
 
@@ -131,7 +284,6 @@ class ProfileScreen extends StatelessWidget {
           final photoUrl = userData['photoUrl'] ?? '';
           final bio = userData['bio'] ?? '';
 
-          // Firestore se followers aur followings ki IDs read karna.
           final followers = List<String>.from(
             userData['followers'] ?? [],
           );
@@ -142,135 +294,146 @@ class ProfileScreen extends StatelessWidget {
 
           return CustomScrollView(
             slivers: [
+              // Cleaner pinned profile AppBar.
               SliverAppBar(
-                backgroundColor: Colors.black,
+                backgroundColor: backgroundColor,
                 pinned: true,
+                elevation: 0,
+                scrolledUnderElevation: 0,
                 title: Text(
                   username,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
+                    fontSize: 19,
                   ),
                 ),
+                actions: [
+                  if (isOwnProfile)
+                    IconButton(
+                      tooltip: 'Logout',
+                      onPressed: () => confirmLogout(context),
+                      icon: const Icon(
+                        Icons.logout,
+                        color: Colors.white,
+                      ),
+                    ),
+                ],
               ),
 
               SliverToBoxAdapter(
                 child: Column(
                   children: [
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    // Profile picture show karna.
-                    CircleAvatar(
-                      radius: 45,
-                      backgroundColor: Colors.grey,
-                      backgroundImage: photoUrl.isNotEmpty
-                          ? NetworkImage(photoUrl)
-                          : null,
-                      child: photoUrl.isEmpty
-                          ? Text(
-                              username.isNotEmpty
-                                  ? username[0].toUpperCase()
-                                  : '?',
+                    // Profile picture aur statistics ko ek row mein show karna.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Row(
+                        children: [
+                          buildProfileAvatar(
+                            username: username,
+                            photoUrl: photoUrl,
+                          ),
+                          const SizedBox(width: 22),
+                          Expanded(
+                            child: StreamBuilder<
+                                QuerySnapshot<Map<String, dynamic>>>(
+                              stream: postsStream,
+                              builder: (context, postSnapshot) {
+                                final count =
+                                    postSnapshot.data?.docs.length ?? 0;
+
+                                return Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceAround,
+                                  children: [
+                                    profileCount(count, 'Posts'),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                FollowersScreen(uid: profileUid),
+                                          ),
+                                        );
+                                      },
+                                      child: profileCount(
+                                        followers.length,
+                                        'Followers',
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                FollowingScreen(uid: profileUid),
+                                          ),
+                                        );
+                                      },
+                                      child: profileCount(
+                                        followings.length,
+                                        'Following',
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 17),
+
+                    // Full name aur bio show karna.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullname,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 30,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
                               ),
-                            )
-                          : null,
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Full name show karna.
-                    Text(
-                      fullname,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                            ),
+                            if (bio.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                bio,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
 
-                    // Bio show karna.
-                    if (bio.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Text(
-                          bio,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: 17),
 
-                    const SizedBox(height: 20),
-
-                    // Posts, Followers aur Following counts.
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                          stream: postsStream,
-                          builder: (context, postSnapshot) {
-                            final count =
-                                postSnapshot.data?.docs.length ?? 0;
-
-                            return profileCount(count, 'Posts');
-                          },
-                        ),
-
-                        // Followers list open karna.
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    FollowersScreen(uid: profileUid),
-                              ),
-                            );
-                          },
-                          child: profileCount(
-                            followers.length,
-                            'Followers',
-                          ),
-                        ),
-
-                        // Following list open karna.
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    FollowingScreen(uid: profileUid),
-                              ),
-                            );
-                          },
-                          child: profileCount(
-                            followings.length,
-                            'Following',
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Apni profile par Edit Profile aur Saved Posts.
-                    // Doosre user ki profile par Follow button.
+                    // Own profile ke liye Edit Profile aur Saved Posts.
+                    // Other profile ke liye Follow button.
                     if (isOwnProfile)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Row(
                           children: [
-                            // Edit Profile button.
                             Expanded(
-                              child: OutlinedButton(
+                              child: profileActionButton(
+                                title: 'Edit Profile',
+                                icon: Icons.edit_outlined,
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -280,18 +443,13 @@ class ProfileScreen extends StatelessWidget {
                                     ),
                                   );
                                 },
-                                child: const Text(
-                                  'Edit Profile',
-                                  style: TextStyle(color: Colors.white),
-                                ),
                               ),
                             ),
-
-                            const SizedBox(width: 10),
-
-                            // Saved Posts button.
+                            const SizedBox(width: 8),
                             Expanded(
-                              child: OutlinedButton(
+                              child: profileActionButton(
+                                title: 'Saved Posts',
+                                icon: Icons.bookmark_border,
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -301,63 +459,46 @@ class ProfileScreen extends StatelessWidget {
                                     ),
                                   );
                                 },
-                                child: const Text(
-                                  'Saved Posts',
-                                  style: TextStyle(color: Colors.white),
-                                ),
                               ),
                             ),
                           ],
                         ),
                       )
                     else
-                      FollowButton(targetUid: profileUid),
-
-                    // Logout button sirf apni profile par show karna.
-                    if (isOwnProfile)
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () => confirmLogout(context),
-                            icon: const Icon(
-                              Icons.logout,
-                              color: Colors.red,
-                            ),
-                            label: const Text(
-                              'Logout',
-                              style: TextStyle(color: Colors.red),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Colors.red),
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                              ),
-                            ),
-                          ),
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: FollowButton(targetUid: profileUid),
                       ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    const Divider(color: Colors.grey),
+                    const Divider(
+                      color: Color(0xFF292929),
+                      height: 1,
+                    ),
 
+                    // Posts grid section heading.
                     const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Posts',
-                          style: TextStyle(
+                      padding: EdgeInsets.symmetric(vertical: 13),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.grid_on,
                             color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            size: 19,
                           ),
-                        ),
+                          SizedBox(width: 7),
+                          Text(
+                            'POSTS',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -370,9 +511,12 @@ class ProfileScreen extends StatelessWidget {
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const SliverToBoxAdapter(
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
+                      child: Padding(
+                        padding: EdgeInsets.all(30),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: accentColor,
+                          ),
                         ),
                       ),
                     );
@@ -380,10 +524,13 @@ class ProfileScreen extends StatelessWidget {
 
                   if (snapshot.hasError) {
                     return const SliverToBoxAdapter(
-                      child: Center(
-                        child: Text(
-                          'Unable to load posts',
-                          style: TextStyle(color: Colors.white),
+                      child: Padding(
+                        padding: EdgeInsets.all(25),
+                        child: Center(
+                          child: Text(
+                            'Unable to load posts',
+                            style: TextStyle(color: Colors.white70),
+                          ),
                         ),
                       ),
                     );
@@ -392,14 +539,37 @@ class ProfileScreen extends StatelessWidget {
                   final posts = snapshot.data?.docs ?? [];
 
                   if (posts.isEmpty) {
-                    return const SliverToBoxAdapter(
+                    return SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Center(
-                          child: Text(
-                            'No posts yet',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                        padding: const EdgeInsets.symmetric(vertical: 45),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.camera_alt_outlined,
+                              color: Colors.white,
+                              size: 45,
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No Posts Yet',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              isOwnProfile
+                                  ? 'Share your first photo with the world.'
+                                  : 'This user has not shared any posts.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.grey,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -412,18 +582,8 @@ class ProfileScreen extends StatelessWidget {
                         (context, index) {
                           final post = posts[index].data();
 
-                          return Image.network(
+                          return buildPostGridImage(
                             post['postUrl'] ?? '',
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                color: Colors.grey,
-                                child: const Icon(
-                                  Icons.broken_image,
-                                  color: Colors.white,
-                                ),
-                              );
-                            },
                           );
                         },
                         childCount: posts.length,
@@ -442,26 +602,6 @@ class ProfileScreen extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-
-  // Posts, Followers aur Following count ki common styling.
-  Widget profileCount(int count, String label) {
-    return Column(
-      children: [
-        Text(
-          '$count',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white),
-        ),
-      ],
     );
   }
 }
