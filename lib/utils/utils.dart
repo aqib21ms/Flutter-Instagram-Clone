@@ -1,23 +1,49 @@
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-pickImage(ImageSource source) async
-{
-  final ImagePicker _imagepicker=ImagePicker();
+// Gallery ya Camera se image select karke uske bytes return karna.
+Future<dynamic> pickImage(ImageSource source) async {
+  try {
+    final ImagePicker imagePicker = ImagePicker();
 
-  XFile? _file = await _imagepicker.pickImage(source: source);
+    final XFile? file = await imagePicker.pickImage(
+      source: source,
+    );
 
-  if(_file != null){
-    return await _file.readAsBytes();
+    // User image select na kare to null return karna.
+    if (file == null) {
+      return null;
+    }
+
+    // Selected image ko bytes mein convert karke return karna.
+    return await file.readAsBytes();
+  } catch (error) {
+    debugPrint('Image selection failed: $error');
+    return null;
   }
-
-  print("No Image Selected");
 }
 
+// App mein consistent SnackBar message show karna.
 void showSnackBar(String content, BuildContext context) {
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(content),
+      content: Text(
+        content,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+        ),
+      ),
+      backgroundColor: const Color(0xFF262626),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 3),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+      margin: const EdgeInsets.all(12),
     ),
   );
 }
