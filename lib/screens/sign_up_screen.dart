@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:instagram/resources/auth_methods.dart';
@@ -14,12 +15,19 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final TextEditingController _emailcontroller = TextEditingController();
-  final TextEditingController _passwordcontroller = TextEditingController();
-  final TextEditingController _fullnamecontroller = TextEditingController();
-  final TextEditingController _usernamecontroller = TextEditingController();
+  final TextEditingController _emailcontroller =
+      TextEditingController();
+
+  final TextEditingController _passwordcontroller =
+      TextEditingController();
+
+  final TextEditingController _fullnamecontroller =
+      TextEditingController();
+
+  final TextEditingController _usernamecontroller =
+      TextEditingController();
+
   bool _isLoading = false;
-  // Uint8List? _image;
 
   @override
   void dispose() {
@@ -30,6 +38,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
+  // Firebase Authentication ke through account create karne ka function.
   Future<void> signupUser() async {
     if (_emailcontroller.text.trim().isEmpty ||
         _passwordcontroller.text.isEmpty ||
@@ -62,140 +71,166 @@ class _SignUpScreenState extends State<SignUpScreen> {
       showSnackBar(res, context);
     }
   }
-  // void selectImage() async
-  // {
-  //   Uint8List im= await pickImage(ImageSource.gallery);
 
-  //   setState(() {
-  //     _image=im;
-  //   });
-  // }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.black,
       body: SafeArea(
-        child: Container(
-          padding: EdgeInsets.all(50),
+        child: Center(
+          // Small screens par signup form scroll ho sakega.
           child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // ignore: deprecated_member_use
-                SvgPicture.asset(
-                  'assets/ic_instagram.svg',
-                  color: primaryColor,
-                ),
-
-                const SizedBox(height: 20),
-
-                // Stack(
-                //   children: [
-                //     _image!=null?
-                //     CircleAvatar(
-                //       radius: 64,
-                //       backgroundImage: MemoryImage(_image!)
-                //       )
-                //       : const   CircleAvatar(
-                //       radius: 64,
-                //       backgroundImage: NetworkImage(
-                //         "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Default_pfp.jpg/250px-Default_pfp.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail"
-                //         ),
-                //       ),
-                //     Positioned(
-                //       bottom: -10,
-                //       left: 80,
-                //       child: IconButton(
-                //         onPressed: selectImage,
-                //         icon: const Icon(Icons.add_a_photo),
-                //       ),
-                //     ),
-                //   ],
-                // ),
-                const CircleAvatar(
-                  radius: 64,
-                  child: Icon(Icons.person, size: 60),
-                ),
-                const SizedBox(height: 20),
-
-                textfieldinput(
-                  hint: "enter your email",
-                  textEditingController: _emailcontroller,
-                  textInputType: TextInputType.emailAddress,
-                ),
-
-                const SizedBox(height: 20),
-                textfieldinput(
-                  textEditingController: _passwordcontroller,
-                  hint: "enter your password",
-                  textInputType: TextInputType.text,
-                  ispass: true,
-                ),
-
-                SizedBox(height: 20),
-
-                textfieldinput(
-                  hint: "enter your username",
-                  textEditingController: _usernamecontroller,
-                  textInputType: TextInputType.text,
-                ),
-
-                SizedBox(height: 20),
-
-                textfieldinput(
-                  hint: "enter your full name",
-                  textEditingController: _fullnamecontroller,
-                  textInputType: TextInputType.text,
-                ),
-
-                SizedBox(height: 20),
-
-                InkWell(
-                  onTap: _isLoading ? null : signupUser,
-                  child: Container(
-                    width: double.infinity,
-                    alignment: Alignment.center,
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    decoration: ShapeDecoration(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(4)),
-                      ),
-
-                      color: blueColor,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 32,
+              vertical: 24,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: 400,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Instagram logo.
+                  SvgPicture.asset(
+                    'assets/ic_instagram.svg',
+                    width: 180,
+                    colorFilter: ColorFilter.mode(
+                      primaryColor,
+                      BlendMode.srcIn,
                     ),
-                     child: _isLoading
-                        ? const CircularProgressIndicator(
-                            color: Colors.white,
-                          )
-                        : const Text("Sign Up"),
                   ),
-                ),
 
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text("You have an Account?"),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                       onTap: () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const LoginScreen(),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        child: Text(
-                          "login",
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                  const SizedBox(height: 25),
+
+                  // Default profile avatar.
+                  const CircleAvatar(
+                    radius: 55,
+                    backgroundColor: Color(0xFF262626),
+                    child: Icon(
+                      Icons.person,
+                      size: 55,
+                      color: Colors.white70,
+                    ),
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // Email input field.
+                  textfieldinput(
+                    hint: "Enter your email",
+                    textEditingController: _emailcontroller,
+                    textInputType: TextInputType.emailAddress,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Password input field.
+                  textfieldinput(
+                    textEditingController: _passwordcontroller,
+                    hint: "Enter your password",
+                    textInputType: TextInputType.text,
+                    ispass: true,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Username input field.
+                  textfieldinput(
+                    hint: "Enter your username",
+                    textEditingController: _usernamecontroller,
+                    textInputType: TextInputType.text,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Full name input field.
+                  textfieldinput(
+                    hint: "Enter your full name",
+                    textEditingController: _fullnamecontroller,
+                    textInputType: TextInputType.text,
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Signup button with loading indicator.
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: Material(
+                      color: blueColor,
+                      borderRadius: BorderRadius.circular(8),
+                      child: InkWell(
+                        onTap: _isLoading ? null : signupUser,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Center(
+                          child: _isLoading
+                              ? const SizedBox(
+                                  height: 23,
+                                  width: 23,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : const Text(
+                                  "Sign Up",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // Login screen par jane ka option.
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          "Already have an account?",
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(width: 6),
+
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const LoginScreen(),
+                            ),
+                          );
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            "Log in",
+                            style: TextStyle(
+                              color: Colors.blue,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
