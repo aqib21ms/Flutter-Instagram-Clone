@@ -29,7 +29,6 @@ class _FeedScreenState extends State<FeedScreen> {
           .snapshots();
 
   // Retry button press hone par posts stream dobara create karna.
-  // KYUN: Firebase se posts dobara load karne ki koshish hogi.
   void retryLoadingPosts() {
     setState(() {
       postsStream = FirebaseFirestore.instance
@@ -62,6 +61,54 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
+  // Loading, error aur empty states ke liye reusable UI.
+  Widget buildFeedMessage({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    Color iconColor = Colors.white70,
+    Widget? action,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 55,
+              color: iconColor,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white60,
+                fontSize: 14,
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(height: 20),
+              action,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   // Firestore se real posts show karne ka function.
   Widget buildHomeFeed() {
     return Column(
@@ -69,7 +116,7 @@ class _FeedScreenState extends State<FeedScreen> {
         const Stories(),
 
         const Divider(
-          color: Colors.grey,
+          color: Color(0xFF303030),
           height: 1,
         ),
 
@@ -77,60 +124,58 @@ class _FeedScreenState extends State<FeedScreen> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: postsStream,
             builder: (context, snapshot) {
+              // Loading state.
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(
                   child: CircularProgressIndicator(
-                    color: Colors.white,
+                    color: Color(0xFF0095F6),
                   ),
                 );
               }
 
-              // Error hone par message aur Retry button show karna.
+              // Error state.
               if (snapshot.hasError) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        color: Colors.red,
-                        size: 40,
+                return buildFeedMessage(
+                  icon: Icons.wifi_off_rounded,
+                  title: 'Something went wrong',
+                  subtitle: 'Unable to load posts. Please try again.',
+                  iconColor: Colors.redAccent,
+                  action: OutlinedButton.icon(
+                    onPressed: retryLoadingPosts,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Try Again'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(
+                        color: Colors.white54,
                       ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Unable to load posts.',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: retryLoadingPosts,
-                        child: const Text('Retry'),
-                      ),
-                    ],
+                    ),
                   ),
                 );
               }
 
+              // Empty feed state.
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return const Center(
-                  child: Text(
-                    'No posts available',
-                    style: TextStyle(color: Colors.white),
-                  ),
+                return buildFeedMessage(
+                  icon: Icons.photo_camera_outlined,
+                  title: 'No Posts Yet',
+                  subtitle:
+                      'When people share photos and videos, '
+                      'you will see them here.',
                 );
               }
 
               final postDocs = snapshot.data!.docs;
 
+              // Firebase se posts display karna.
               return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 12),
                 itemCount: postDocs.length,
                 itemBuilder: (context, index) {
                   final postData = postDocs[index].data();
 
                   final post = PostModel.fromJson(postData);
 
-                  // Post ki UID PostCard ko pass karna.
-                  // KYUN: Correct user ki profile open hogi.
                   return PostCard(
                     postId: post.postId,
                     uid: post.uid,
@@ -177,25 +222,41 @@ class _FeedScreenState extends State<FeedScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
 
+      // Clean Instagram-style AppBar.
       appBar: AppBar(
         backgroundColor: Colors.black,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 16,
         title: const Text(
           'Instagram',
           style: TextStyle(
-            fontSize: 28,
+            fontSize: 30,
             fontWeight: FontWeight.bold,
             fontFamily: 'Billabong',
+            color: Colors.white,
           ),
         ),
         actions: [
           IconButton(
             onPressed: () {},
-            icon: const Icon(Icons.favorite_border),
+            tooltip: 'Notifications',
+            icon: const Icon(
+              Icons.favorite_border,
+              color: Colors.white,
+              size: 27,
+            ),
           ),
           IconButton(
             onPressed: () {},
-            icon: const Icon(Icons.send_outlined),
+            tooltip: 'Messages',
+            icon: const Icon(
+              Icons.send_outlined,
+              color: Colors.white,
+              size: 25,
+            ),
           ),
+          const SizedBox(width: 5),
         ],
       ),
 
@@ -203,6 +264,7 @@ class _FeedScreenState extends State<FeedScreen> {
           ? buildHomeFeed()
           : buildOtherScreen(),
 
+      // Existing bottom navigation unchanged.
       bottomNavigationBar: BottomNavigation(
         currentIndex: selectedIndex,
         onTap: onNavigationTap,
