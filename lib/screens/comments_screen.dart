@@ -56,14 +56,61 @@ class _CommentsScreenState extends State<CommentsScreen> {
       commentController.clear();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result)),
+        SnackBar(
+          content: Text(result),
+          backgroundColor: Colors.red.shade700,
+        ),
       );
     }
   }
 
+  // Loading, error aur empty states ke liye reusable UI.
+  Widget buildMessage({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    bool isLoading = false,
+  }) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (isLoading)
+            const CircularProgressIndicator(
+              color: Colors.blue,
+            )
+          else
+            Icon(
+              icon,
+              color: Colors.grey,
+              size: 55,
+            ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.grey,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Screen close hone par controller dispose karna zaroori hai.
   @override
   void dispose() {
-    // Screen close hone par controller dispose karna zaroori hai.
     commentController.dispose();
     super.dispose();
   }
@@ -73,12 +120,29 @@ class _CommentsScreenState extends State<CommentsScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
 
-      // Screen ka title.
+      // Clean AppBar design.
       appBar: AppBar(
         backgroundColor: Colors.black,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
         title: const Text(
           'Comments',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        iconTheme: const IconThemeData(
+          color: Colors.white,
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            color: Colors.grey.shade900,
+            height: 1,
+          ),
         ),
       ),
 
@@ -91,35 +155,38 @@ class _CommentsScreenState extends State<CommentsScreen> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                    ),
+                  return buildMessage(
+                    icon: Icons.comment_outlined,
+                    title: 'Loading comments',
+                    subtitle: 'Please wait...',
+                    isLoading: true,
                   );
                 }
 
                 if (snapshot.hasError) {
-                  return const Center(
-                    child: Text(
-                      'Error loading comments',
-                      style: TextStyle(color: Colors.white),
-                    ),
+                  return buildMessage(
+                    icon: Icons.wifi_off_rounded,
+                    title: 'Something went wrong',
+                    subtitle: 'Unable to load comments.',
                   );
                 }
 
                 if (!snapshot.hasData ||
                     snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No comments yet',
-                      style: TextStyle(color: Colors.white),
-                    ),
+                  return buildMessage(
+                    icon: Icons.chat_bubble_outline,
+                    title: 'No comments yet',
+                    subtitle: 'Be the first one to comment!',
                   );
                 }
 
                 final comments = snapshot.data!.docs;
 
                 return ListView.builder(
+                  padding: const EdgeInsets.only(
+                    top: 8,
+                    bottom: 12,
+                  ),
                   itemCount: comments.length,
                   itemBuilder: (context, index) {
                     final comment = CommentModel.fromJson(
@@ -136,49 +203,97 @@ class _CommentsScreenState extends State<CommentsScreen> {
             ),
           ),
 
-          // Neeche comment likhne aur send karne ka section.
+          // Bottom comment input section.
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(10),
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.black,
+                border: Border(
+                  top: BorderSide(
+                    color: Colors.grey.shade900,
+                    width: 1,
+                  ),
+                ),
+              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  // Rounded comment text field.
                   Expanded(
                     child: TextField(
                       controller: commentController,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                      ),
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) {
+                        if (!isLoading) addComment();
+                      },
                       decoration: InputDecoration(
                         hintText: 'Write a comment...',
                         hintStyle: const TextStyle(
                           color: Colors.grey,
+                          fontSize: 14,
                         ),
                         filled: true,
-                        fillColor: Colors.grey[900],
-                        border: OutlineInputBorder(
+                        fillColor: const Color(0xFF1E1E1E),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(25),
                           borderSide: BorderSide.none,
                         ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(25),
+                          borderSide: const BorderSide(
+                            color: Colors.blue,
+                            width: 1,
+                          ),
                         ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
 
-                  // Send button.
-                  IconButton(
-                    onPressed: isLoading ? null : addComment,
-                    icon: isLoading
-                        ? const CircularProgressIndicator(
-                            color: Colors.blue,
-                          )
-                        : const Icon(
-                            Icons.send,
-                            color: Colors.blue,
-                          ),
+                  // Circular send button with loading indicator.
+                  Container(
+                    height: 44,
+                    width: 44,
+                    decoration: BoxDecoration(
+                      color: isLoading
+                          ? Colors.blue.withValues(alpha: 0.5)
+                          : Colors.blue,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      onPressed: isLoading ? null : addComment,
+                      tooltip: 'Send comment',
+                      icon: isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                    ),
                   ),
                 ],
               ),
