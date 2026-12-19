@@ -1,2 +1,1 @@
-
 const webScreensize=600;
