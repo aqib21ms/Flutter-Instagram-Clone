@@ -38,65 +38,128 @@ class CommentCard extends StatelessWidget {
     }
   }
 
+  // Reusable avatar: profile picture na ho to username ka initial show hoga.
+  Widget buildAvatar() {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white24,
+          width: 1,
+        ),
+      ),
+      child: CircleAvatar(
+        radius: 18,
+        backgroundColor: const Color(0xFF262626),
+        backgroundImage: comment.profilePic.isNotEmpty
+            ? NetworkImage(comment.profilePic)
+            : null,
+        child: comment.profilePic.isEmpty
+            ? Text(
+                comment.username.isNotEmpty
+                    ? comment.username[0].toUpperCase()
+                    : '?',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              )
+            : null,
+      ),
+    );
+  }
+
+  // Comment owner ke liye delete menu show karna.
+  Widget buildDeleteMenu(BuildContext context) {
+    return PopupMenuButton<String>(
+      color: const Color(0xFF262626),
+      icon: const Icon(
+        Icons.more_horiz,
+        color: Colors.white54,
+        size: 21,
+      ),
+      onSelected: (value) {
+        if (value == 'delete') {
+          deleteComment(context);
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem<String>(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(
+                Icons.delete_outline,
+                color: Colors.redAccent,
+                size: 19,
+              ),
+              SizedBox(width: 10),
+              Text(
+                'Delete',
+                style: TextStyle(
+                  color: Colors.redAccent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
+        horizontal: 14,
+        vertical: 12,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // User ki profile picture ya initial show hota hai.
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: Colors.grey,
-            backgroundImage: comment.profilePic.isNotEmpty
-                ? NetworkImage(comment.profilePic)
-                : null,
-            child: comment.profilePic.isEmpty
-                ? Text(
-                    comment.username.isNotEmpty
-                        ? comment.username[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(color: Colors.white),
-                  )
-                : null,
-          ),
+          // User ki profile picture ya initial show karna.
+          buildAvatar(),
 
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
 
-          // Username aur comment text show hota hai.
+          // Username aur comment ko separate styling dena.
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  comment.username,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    comment.username,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  comment.text,
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ],
+
+                  const SizedBox(height: 5),
+
+                  Text(
+                    comment.text,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
-          // Delete option sirf comment ke owner ko nazar aayega.
+          // Delete menu sirf comment ke owner ko nazar aayega.
           if (isOwner)
-            IconButton(
-              onPressed: () => deleteComment(context),
-              icon: const Icon(
-                Icons.delete_outline,
-                color: Colors.red,
-                size: 20,
-              ),
+            SizedBox(
+              height: 36,
+              width: 36,
+              child: buildDeleteMenu(context),
             ),
         ],
       ),
