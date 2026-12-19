@@ -34,26 +34,36 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   // User ki existing information Firestore se load karna.
   Future<void> loadUserData() async {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    try {
+      final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
 
-    if (snapshot.exists) {
-      final data = snapshot.data()!;
+      if (snapshot.exists) {
+        final data = snapshot.data()!;
 
-      _fullnameController.text = data['fullname'] ?? '';
-      _usernameController.text = data['username'] ?? '';
-      _bioController.text = data['bio'] ?? '';
-      _photoUrl = data['photoUrl'] ?? '';
-    }
-
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
+        _fullnameController.text = data['fullname'] ?? '';
+        _usernameController.text = data['username'] ?? '';
+        _bioController.text = data['bio'] ?? '';
+        _photoUrl = data['photoUrl'] ?? '';
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to load profile: $error'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -155,6 +165,50 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  // Reusable input field taake tamam fields ka design consistent rahe.
+  Widget buildProfileField({
+    required String label,
+    required TextEditingController controller,
+    String? hint,
+    int maxLines = 1,
+  }) {
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 15,
+      ),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        labelStyle: const TextStyle(color: Colors.grey),
+        hintStyle: const TextStyle(color: Colors.grey),
+        filled: true,
+        fillColor: const Color(0xFF121212),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF262626)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF262626)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: Colors.blue,
+            width: 1.5,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _fullnameController.dispose();
@@ -167,111 +221,180 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+
       appBar: AppBar(
         backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 0,
         title: const Text(
           'Edit Profile',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(0.5),
+          child: Divider(
+            height: 0.5,
+            color: Color(0xFF262626),
+          ),
         ),
       ),
+
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: Colors.white),
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2,
+              ),
             )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  // Profile picture preview show karna.
-                  CircleAvatar(
-                    radius: 55,
-                    backgroundColor: Colors.grey,
-                    backgroundImage: _profileImage != null
-                        ? MemoryImage(_profileImage!)
-                        : (_photoUrl.isNotEmpty
-                            ? NetworkImage(_photoUrl)
-                            : null) as ImageProvider?,
-                    child: _profileImage == null && _photoUrl.isEmpty
-                        ? const Icon(
-                            Icons.person,
-                            size: 55,
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
+          : Center(
+              // Web par form ko bohat zyada wide hone se rokna.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 550),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 10),
 
-                  const SizedBox(height: 10),
-
-                  // Gallery se new picture select karna.
-                  TextButton(
-                    onPressed: _isSaving ? null : selectProfileImage,
-                    child: const Text(
-                      'Change Profile Picture',
-                      style: TextStyle(color: Colors.blue),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Full Name field.
-                  TextField(
-                    controller: _fullnameController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'Full Name',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
+                      // Profile picture ko modern circular border dena.
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF555555),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 55,
+                            backgroundColor: const Color(0xFF262626),
+                            backgroundImage: _profileImage != null
+                                ? MemoryImage(_profileImage!)
+                                : _photoUrl.isNotEmpty
+                                    ? NetworkImage(_photoUrl)
+                                    : null,
+                            child: _profileImage == null &&
+                                    _photoUrl.isEmpty
+                                ? const Icon(
+                                    Icons.person,
+                                    size: 55,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 12),
 
-                  // Username field.
-                  TextField(
-                    controller: _usernameController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
+                      // Gallery se new picture select karne ka button.
+                      Center(
+                        child: TextButton.icon(
+                          onPressed:
+                              _isSaving ? null : selectProfileImage,
+                          icon: const Icon(
+                            Icons.camera_alt_outlined,
+                            color: Colors.blue,
+                            size: 19,
+                          ),
+                          label: const Text(
+                            'Change Profile Picture',
+                            style: TextStyle(
+                              color: Colors.blue,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 30),
 
-                  // Bio field.
-                  TextField(
-                    controller: _bioController,
-                    maxLines: 3,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'Bio',
-                      hintText: 'Write something about yourself',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      hintStyle: TextStyle(color: Colors.grey),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
+                      // Section heading user ko form ka purpose batayegi.
+                      const Text(
+                        'Profile Information',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(height: 30),
+                      const SizedBox(height: 18),
 
-                  // Save button profile information update karega.
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isSaving ? null : saveProfile,
-                      child: _isSaving
-                          ? const CircularProgressIndicator()
-                          : const Text('Save Changes'),
-                    ),
+                      // Full Name field.
+                      buildProfileField(
+                        label: 'Full Name',
+                        controller: _fullnameController,
+                        hint: 'Enter your full name',
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Username field.
+                      buildProfileField(
+                        label: 'Username',
+                        controller: _usernameController,
+                        hint: 'Enter your username',
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Bio field.
+                      buildProfileField(
+                        label: 'Bio',
+                        controller: _bioController,
+                        hint: 'Write something about yourself',
+                        maxLines: 3,
+                      ),
+
+                      const SizedBox(height: 30),
+
+                      // Save button aur saving indicator.
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _isSaving ? null : saveProfile,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF3797EF),
+                            disabledBackgroundColor:
+                                const Color(0xFF245B85),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: _isSaving
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  'Save Changes',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
     );
