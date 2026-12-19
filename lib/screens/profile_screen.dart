@@ -17,6 +17,59 @@ class ProfileScreen extends StatelessWidget {
     this.uid,
   });
 
+  // NEW: Logout se pehle user se confirmation lena.
+  Future<void> confirmLogout(BuildContext context) async {
+    final bool? shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.grey[900],
+          title: const Text(
+            'Logout',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: const Text(
+            'Are you sure you want to logout?',
+            style: TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text(
+                'Logout',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldLogout != true || !context.mounted) return;
+
+    try {
+      // Firebase se current user ko sign out karna.
+      // AuthWrapper automatically LoginScreen show karega.
+      await FirebaseAuth.instance.signOut();
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Logout failed: $error'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
@@ -73,8 +126,7 @@ class ProfileScreen extends StatelessWidget {
           final photoUrl = userData['photoUrl'] ?? '';
           final bio = userData['bio'] ?? '';
 
-          // KYUN: Firestore se followers aur followings ki IDs
-          // read kar rahe hain taake unki exact count show ho.
+          // Firestore se followers aur followings ki IDs read karna.
           final followers = List<String>.from(
             userData['followers'] ?? [],
           );
@@ -156,7 +208,6 @@ class ProfileScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        // Posts count real-time show karna.
                         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                           stream: postsStream,
                           builder: (context, postSnapshot) {
@@ -167,7 +218,6 @@ class ProfileScreen extends StatelessWidget {
                           },
                         ),
 
-                        // Followers list open karna.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
@@ -184,7 +234,6 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
 
-                        // Following list open karna.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
@@ -205,14 +254,13 @@ class ProfileScreen extends StatelessWidget {
 
                     const SizedBox(height: 20),
 
-                    // Apni profile par Edit Profile aur Saved Posts buttons.
+                    // Apni profile par Edit Profile aur Saved Posts.
                     // Doosre user ki profile par Follow button.
                     if (isOwnProfile)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Row(
                           children: [
-                            // Edit Profile button.
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: () {
@@ -233,7 +281,6 @@ class ProfileScreen extends StatelessWidget {
 
                             const SizedBox(width: 10),
 
-                            // Saved Posts button.
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: () {
@@ -256,6 +303,35 @@ class ProfileScreen extends StatelessWidget {
                       )
                     else
                       FollowButton(targetUid: profileUid),
+
+                    // NEW: Logout button sirf apni profile par show hoga.
+                    if (isOwnProfile)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () => confirmLogout(context),
+                            icon: const Icon(
+                              Icons.logout,
+                              color: Colors.red,
+                            ),
+                            label: const Text(
+                              'Logout',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Colors.red),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
 
                     const SizedBox(height: 20),
 
