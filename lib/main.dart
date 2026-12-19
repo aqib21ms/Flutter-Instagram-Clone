@@ -11,7 +11,7 @@ import 'package:instagram/providers/user_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Web aur Android ke liye Firebase initialize kar rahe hain.
+  // Web aur Android ke liye Firebase initialize karna.
   if (kIsWeb) {
     await Firebase.initializeApp(
       options: const FirebaseOptions(
@@ -34,20 +34,40 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // UserProvider ko poori application ke liye available kar rahe hain.
+    // UserProvider ko poori application ke liye available karna.
     return ChangeNotifierProvider(
       create: (_) => UserProvider(),
 
-      // MaterialApp ab UserProvider ko access kar sakti hai.
       child: MaterialApp(
         title: 'Instagram Clone',
+        debugShowCheckedModeBanner: false,
 
-        // App ki dark theme aur background color.
+        // App ki common dark theme aur colors define karna.
         theme: ThemeData.dark().copyWith(
           scaffoldBackgroundColor: mobileBackgroundColor,
+          primaryColor: const Color(0xFF0095F6),
+          colorScheme: const ColorScheme.dark(
+            primary: Color(0xFF0095F6),
+            secondary: Color(0xFF0095F6),
+            surface: Color(0xFF121212),
+          ),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            centerTitle: false,
+          ),
+          snackBarTheme: const SnackBarThemeData(
+            backgroundColor: Color(0xFF262626),
+            contentTextStyle: TextStyle(
+              color: Colors.white,
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+          dividerColor: Colors.white12,
         ),
 
-        // AuthWrapper decide karega user ko Login ya Home screen dikhani hai.
+        // AuthWrapper decide karega Login ya Home screen show karni hai.
         home: const AuthWrapper(),
       ),
     );
