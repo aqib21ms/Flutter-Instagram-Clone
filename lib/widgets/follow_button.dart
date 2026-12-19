@@ -29,7 +29,7 @@ class _FollowButtonState extends State<FollowButton> {
   void initState() {
     super.initState();
 
-    // Screen open hone par check karna ke user already follow hai ya nahi.
+    // Screen open hone par existing following status check karna.
     checkFollowingStatus();
   }
 
@@ -59,7 +59,7 @@ class _FollowButtonState extends State<FollowButton> {
       isLoading = true;
     });
 
-    // Agar already follow hai to unfollow, warna follow.
+    // Already follow hai to unfollow, warna follow karna.
     final result = isFollowing
         ? await followMethods.unfollowUser(widget.targetUid)
         : await followMethods.followUser(widget.targetUid);
@@ -86,37 +86,52 @@ class _FollowButtonState extends State<FollowButton> {
 
   @override
   Widget build(BuildContext context) {
-    // Loading ke waqt progress indicator show karna.
-    if (isLoading) {
-      return const SizedBox(
-        height: 36,
-        width: 100,
-        child: Center(
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.blue,
-          ),
-        ),
-      );
-    }
-
-    // Follow aur Following button UI.
+    // Loading ke waqt button ka size same rakhna.
     return SizedBox(
       width: 120,
-      height: 36,
+      height: 38,
       child: ElevatedButton(
-        onPressed: toggleFollow,
+        onPressed: isLoading ? null : toggleFollow,
+
+        // Follow aur Following ke liye different colors.
         style: ElevatedButton.styleFrom(
-          backgroundColor:
-              isFollowing ? Colors.grey[800] : Colors.blue,
+          backgroundColor: isFollowing
+              ? const Color(0xFF262626)
+              : const Color(0xFF0095F6),
           foregroundColor: Colors.white,
-        ),
-        child: Text(
-          isFollowing ? 'Following' : 'Follow',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
+          disabledBackgroundColor: isFollowing
+              ? const Color(0xFF262626)
+              : const Color(0xFF0095F6),
+          disabledForegroundColor: Colors.white70,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(9),
+
+            // Following button par subtle border show karna.
+            side: isFollowing
+                ? const BorderSide(color: Colors.white24)
+                : BorderSide.none,
           ),
         ),
+
+        // Loading, Follow aur Following states ka content.
+        child: isLoading
+            ? const SizedBox(
+                height: 17,
+                width: 17,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : Text(
+                isFollowing ? 'Following' : 'Follow',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
       ),
     );
   }
