@@ -139,28 +139,8 @@ class PostMethods {
         await commentsBatch.commit();
       }
 
-      // Jin users ne post save ki hai unki savedPosts list se ID remove karna.
-      final savedByUsers = await _firestore
-          .collection('users')
-          .where('savedPosts', arrayContains: postId)
-          .get();
-
-      // Firestore batch ki limit 500 operations hai.
-      for (int i = 0; i < savedByUsers.docs.length; i += 500) {
-        final batch = _firestore.batch();
-
-        final end = (i + 500 < savedByUsers.docs.length)
-            ? i + 500
-            : savedByUsers.docs.length;
-
-        for (final userDoc in savedByUsers.docs.sublist(i, end)) {
-          batch.update(userDoc.reference, {
-            'savedPosts': FieldValue.arrayRemove([postId]),
-          });
-        }
-
-        await batch.commit();
-      }
+      // Doosre users ke savedPosts ko modify nahi karenge.
+      // Deleted post getSavedPosts() mein automatically ignore hogi.
 
       // Aakhir mein main post document delete karna.
       await postRef.delete();
@@ -170,7 +150,7 @@ class PostMethods {
     }
   }
 
-  // NEW: Post caption ko Firestore mein update karna.
+  // Post caption ko Firestore mein update karna.
   Future<void> updatePostCaption({
     required String postId,
     required String newCaption,
