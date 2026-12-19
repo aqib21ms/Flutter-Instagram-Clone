@@ -14,8 +14,7 @@ class StoryViewerScreen extends StatefulWidget {
   });
 
   @override
-  State<StoryViewerScreen> createState() =>
-      _StoryViewerScreenState();
+  State<StoryViewerScreen> createState() => _StoryViewerScreenState();
 }
 
 class _StoryViewerScreenState extends State<StoryViewerScreen> {
@@ -37,8 +36,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
     final result = await StoryMethods().addStoryView(storyId);
 
-    if (result != 'success' &&
-        result != 'Owner view skipped') {
+    if (result != 'success' && result != 'Owner view skipped') {
       debugPrint('Story view result: $result');
     }
   }
@@ -67,20 +65,35 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
     final story = _stories[currentIndex];
 
+    // Dark theme confirmation dialog.
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Delete Story?'),
+          backgroundColor: const Color(0xFF202020),
+          title: const Text(
+            'Delete Story?',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           content: const Text(
             'Are you sure you want to delete this story?',
+            style: TextStyle(color: Colors.white70),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(context, false);
               },
-              child: const Text('Cancel'),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: Colors.white70),
+              ),
             ),
             TextButton(
               onPressed: () {
@@ -88,7 +101,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               },
               child: const Text(
                 'Delete',
-                style: TextStyle(color: Colors.red),
+                style: TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -102,8 +118,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
       isDeleting = true;
     });
 
-    final result =
-        await StoryMethods().deleteStory(story.storyId);
+    final result = await StoryMethods().deleteStory(story.storyId);
 
     if (!mounted) return;
 
@@ -142,6 +157,26 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         ),
       );
     }
+  }
+
+  // Circular background wale header buttons ka reusable design.
+  Widget buildHeaderButton({
+    required Widget icon,
+    required VoidCallback? onPressed,
+  }) {
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: const BoxDecoration(
+        color: Color(0x66000000),
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        icon: icon,
+      ),
+    );
   }
 
   @override
@@ -191,17 +226,38 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                       }
 
                       return const Center(
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                            SizedBox(height: 12),
+                            Text(
+                              'Loading story...',
+                              style: TextStyle(color: Colors.white70),
+                            ),
+                          ],
                         ),
                       );
                     },
                     errorBuilder: (context, error, stackTrace) {
                       return const Center(
-                        child: Icon(
-                          Icons.broken_image,
-                          color: Colors.white,
-                          size: 60,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.broken_image_outlined,
+                              color: Colors.white70,
+                              size: 60,
+                            ),
+                            SizedBox(height: 12),
+                            Text(
+                              'Unable to load story',
+                              style: TextStyle(color: Colors.white70),
+                            ),
+                          ],
                         ),
                       );
                     },
@@ -210,7 +266,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               },
             ),
 
-            // Story progress indicators.
+            // Story progress indicators ko rounded design dena.
             Positioned(
               top: 10,
               left: 10,
@@ -222,14 +278,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                     return Expanded(
                       child: Container(
                         height: 3,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 2,
-                        ),
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(
                           color: index <= currentIndex
                               ? Colors.white
-                              : Colors.grey,
-                          borderRadius: BorderRadius.circular(5),
+                              : Colors.white38,
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     );
@@ -240,43 +294,72 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
             // Username, profile picture, delete aur close buttons.
             Positioned(
-              top: 25,
+              top: 24,
               left: 12,
               right: 12,
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundImage:
-                        _stories[currentIndex].photoUrl.isNotEmpty
-                            ? NetworkImage(
-                                _stories[currentIndex].photoUrl,
-                              )
-                            : null,
-                    child: _stories[currentIndex].photoUrl.isEmpty
-                        ? const Icon(Icons.person)
-                        : null,
+                  // Profile picture ko border aur fallback icon dena.
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white70,
+                        width: 1.2,
+                      ),
+                    ),
+                    child: CircleAvatar(
+                      radius: 19,
+                      backgroundColor: const Color(0xFF262626),
+                      backgroundImage:
+                          _stories[currentIndex].photoUrl.isNotEmpty
+                              ? NetworkImage(
+                                  _stories[currentIndex].photoUrl,
+                                )
+                              : null,
+                      child: _stories[currentIndex].photoUrl.isEmpty
+                          ? const Icon(
+                              Icons.person,
+                              color: Colors.white,
+                              size: 21,
+                            )
+                          : null,
+                    ),
                   ),
+
                   const SizedBox(width: 10),
+
+                  // Username ko clearly show karna.
                   Expanded(
                     child: Text(
                       _stories[currentIndex].username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        shadows: [
+                          Shadow(
+                            color: Colors.black54,
+                            blurRadius: 5,
+                          ),
+                        ],
                       ),
                     ),
                   ),
 
                   // Delete icon sirf apni story par show hoga.
-                  if (isOwnStory)
-                    IconButton(
+                  if (isOwnStory) ...[
+                    const SizedBox(width: 8),
+                    buildHeaderButton(
                       onPressed:
                           isDeleting ? null : deleteCurrentStory,
                       icon: isDeleting
                           ? const SizedBox(
-                              width: 20,
-                              height: 20,
+                              width: 19,
+                              height: 19,
                               child: CircularProgressIndicator(
                                 color: Colors.white,
                                 strokeWidth: 2,
@@ -285,19 +368,22 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                           : const Icon(
                               Icons.delete_outline,
                               color: Colors.white,
-                              size: 26,
+                              size: 22,
                             ),
                     ),
+                  ],
+
+                  const SizedBox(width: 8),
 
                   // Viewer close button.
-                  IconButton(
+                  buildHeaderButton(
                     onPressed: () {
                       Navigator.pop(context);
                     },
                     icon: const Icon(
                       Icons.close,
                       color: Colors.white,
-                      size: 28,
+                      size: 23,
                     ),
                   ),
                 ],
