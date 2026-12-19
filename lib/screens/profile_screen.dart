@@ -17,7 +17,7 @@ class ProfileScreen extends StatelessWidget {
     this.uid,
   });
 
-  // NEW: Logout se pehle user se confirmation lena.
+  // Logout se pehle user se confirmation lena.
   Future<void> confirmLogout(BuildContext context) async {
     final bool? shouldLogout = await showDialog<bool>(
       context: context,
@@ -57,8 +57,13 @@ class ProfileScreen extends StatelessWidget {
 
     try {
       // Firebase se current user ko sign out karna.
-      // AuthWrapper automatically LoginScreen show karega.
       await FirebaseAuth.instance.signOut();
+
+      // Logout ke baad purani navigation routes clear karna.
+      // AuthWrapper root par LoginScreen show karega.
+      if (context.mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     } catch (error) {
       if (!context.mounted) return;
 
@@ -218,6 +223,7 @@ class ProfileScreen extends StatelessWidget {
                           },
                         ),
 
+                        // Followers list open karna.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
@@ -234,6 +240,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
 
+                        // Following list open karna.
                         GestureDetector(
                           onTap: () {
                             Navigator.push(
@@ -261,6 +268,7 @@ class ProfileScreen extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Row(
                           children: [
+                            // Edit Profile button.
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: () {
@@ -281,6 +289,7 @@ class ProfileScreen extends StatelessWidget {
 
                             const SizedBox(width: 10),
 
+                            // Saved Posts button.
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: () {
@@ -304,7 +313,7 @@ class ProfileScreen extends StatelessWidget {
                     else
                       FollowButton(targetUid: profileUid),
 
-                    // NEW: Logout button sirf apni profile par show hoga.
+                    // Logout button sirf apni profile par show karna.
                     if (isOwnProfile)
                       Padding(
                         padding: const EdgeInsets.symmetric(
