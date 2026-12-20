@@ -17,6 +17,13 @@ class _SharePostScreenState extends State<SharePostScreen> {
   // Firestore se users fetch karne ka Future.
   late Future<List<UserModel>> _usersFuture;
 
+  // Search field ka text manage karne ke liye controller.
+  final TextEditingController _searchController =
+      TextEditingController();
+
+  // Search field mein enter kiya gaya text.
+  String _searchText = '';
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +69,37 @@ class _SharePostScreenState extends State<SharePostScreen> {
     }
   }
 
+  // Username ya fullname ke through users filter karna.
+  List<UserModel> _searchUsers(List<UserModel> users) {
+    final String query = _searchText.toLowerCase().trim();
+
+    // Search empty ho to saare suggested users show karna.
+    if (query.isEmpty) {
+      return users;
+    }
+
+    return users.where((user) {
+      return user.username.toLowerCase().contains(query) ||
+          user.fullname.toLowerCase().contains(query);
+    }).toList();
+  }
+
+  // Search field mein text change hone par results update karna.
+  void _onSearchChanged(String value) {
+    setState(() {
+      _searchText = value;
+    });
+  }
+
+  // Search field ka text clear karna.
+  void _clearSearch() {
+    _searchController.clear();
+
+    setState(() {
+      _searchText = '';
+    });
+  }
+
   // User ki profile picture show karna.
   Widget _buildUserAvatar(UserModel user) {
     return CircleAvatar(
@@ -93,6 +131,13 @@ class _SharePostScreenState extends State<SharePostScreen> {
     );
   }
 
+  // Screen close hone par controller dispose karna.
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -117,8 +162,10 @@ class _SharePostScreenState extends State<SharePostScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Users search field Step 4 mein functional hogi.
+                // Search field ko username aur fullname search se connect karna.
                 TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
                   decoration: InputDecoration(
                     hintText: 'Search users...',
                     hintStyle: const TextStyle(color: Colors.grey),
@@ -126,6 +173,18 @@ class _SharePostScreenState extends State<SharePostScreen> {
                       Icons.search,
                       color: Colors.grey,
                     ),
+
+                    // Search text hone par clear button show karna.
+                    suffixIcon: _searchText.isNotEmpty
+                        ? IconButton(
+                            onPressed: _clearSearch,
+                            icon: const Icon(
+                              Icons.close,
+                              color: Colors.grey,
+                            ),
+                          )
+                        : null,
+
                     filled: true,
                     fillColor: const Color(0xFF262626),
                     border: OutlineInputBorder(
@@ -198,21 +257,28 @@ class _SharePostScreenState extends State<SharePostScreen> {
 
                       final users = snapshot.data ?? [];
 
-                      // Agar koi doosra registered user available nahi.
-                      if (users.isEmpty) {
-                        return const Center(
+                      // Search query ke mutabiq users filter karna.
+                      final filteredUsers = _searchUsers(users);
+
+                      // Search result na milne par message show karna.
+                      if (filteredUsers.isEmpty) {
+                        return Center(
                           child: Text(
-                            'No suggested users available.',
-                            style: TextStyle(color: Colors.grey),
+                            _searchText.isNotEmpty
+                                ? 'No users found.'
+                                : 'No suggested users available.',
+                            style: const TextStyle(
+                              color: Colors.grey,
+                            ),
                           ),
                         );
                       }
 
-                      // Suggested users ki list show karna.
+                      // Filtered suggested users ki list show karna.
                       return ListView.builder(
-                        itemCount: users.length,
+                        itemCount: filteredUsers.length,
                         itemBuilder: (context, index) {
-                          final user = users[index];
+                          final user = filteredUsers[index];
 
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
