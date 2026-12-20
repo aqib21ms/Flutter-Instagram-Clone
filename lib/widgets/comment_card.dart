@@ -38,7 +38,22 @@ class CommentCard extends StatelessWidget {
     }
   }
 
-  // Reusable avatar: profile picture na ho to username ka initial show hoga.
+  // Profile picture unavailable hone par username ka initial show karna.
+  Widget buildAvatarFallback() {
+    return Center(
+      child: Text(
+        comment.username.isNotEmpty
+            ? comment.username[0].toUpperCase()
+            : '?',
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  // Reusable avatar mein loading aur error handling add karna.
   Widget buildAvatar() {
     return Container(
       padding: const EdgeInsets.all(2),
@@ -52,20 +67,39 @@ class CommentCard extends StatelessWidget {
       child: CircleAvatar(
         radius: 18,
         backgroundColor: const Color(0xFF262626),
-        backgroundImage: comment.profilePic.isNotEmpty
-            ? NetworkImage(comment.profilePic)
-            : null,
-        child: comment.profilePic.isEmpty
-            ? Text(
-                comment.username.isNotEmpty
-                    ? comment.username[0].toUpperCase()
-                    : '?',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+        child: ClipOval(
+          child: comment.profilePic.isEmpty
+              ? buildAvatarFallback()
+              : Image.network(
+                  comment.profilePic,
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (
+                    context,
+                    child,
+                    loadingProgress,
+                  ) {
+                    if (loadingProgress == null) {
+                      return child;
+                    }
+
+                    return const Center(
+                      child: SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return buildAvatarFallback();
+                  },
                 ),
-              )
-            : null,
+        ),
       ),
     );
   }
