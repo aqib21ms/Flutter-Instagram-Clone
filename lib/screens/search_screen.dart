@@ -86,6 +86,37 @@ class _SearchScreenState extends State<SearchScreen> {
     }).toList();
   }
 
+  // User ki profile picture show karna.
+  Widget _buildUserAvatar(UserModel user) {
+    return CircleAvatar(
+      radius: 25,
+      backgroundColor: Colors.grey.shade800,
+      child: user.photoUrl.isNotEmpty
+          ? ClipOval(
+              child: Image.network(
+                user.photoUrl,
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+
+                // Image load na ho to default avatar show karna.
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.person,
+                    color: Colors.white,
+                    size: 28,
+                  );
+                },
+              ),
+            )
+          : const Icon(
+              Icons.person,
+              color: Colors.white,
+              size: 28,
+            ),
+    );
+  }
+
   // Controller ko memory se release karna.
   @override
   void dispose() {
@@ -274,24 +305,37 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
 
-                      // Matching users ki temporary list.
+                      // Instagram-style user search results show karna.
                       return ListView.builder(
                         itemCount: filteredUsers.length,
                         itemBuilder: (context, index) {
                           final user = filteredUsers[index];
 
                           return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+
+                            // User ki profile picture.
+                            leading: _buildUserAvatar(user),
+
+                            // Username bold mein show karna.
                             title: Text(
                               user.username,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
+                                fontSize: 14,
                               ),
                             ),
+
+                            // Full name username ke neeche show karna.
                             subtitle: Text(
                               user.fullname,
                               style: const TextStyle(
                                 color: Colors.grey,
+                                fontSize: 13,
                               ),
                             ),
                           );
