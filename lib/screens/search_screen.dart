@@ -67,19 +67,22 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  // Username ke mutabiq users filter karna.
+  // Username aur fullname dono ke mutabiq users filter karna.
   List<UserModel> _searchUsers(List<UserModel> users) {
     // Search text ko lowercase mein convert karna.
     final String query = _searchText.toLowerCase().trim();
 
-    // Empty search par koi results filter nahi karne.
+    // Empty search par koi results show nahi karne.
     if (query.isEmpty) {
       return [];
     }
 
-    // Username mein query match karne wale users return karna.
+    // Username ya fullname mein query match karne wale users return karna.
     return users.where((user) {
-      return user.username.toLowerCase().contains(query);
+      final String username = user.username.toLowerCase();
+      final String fullname = user.fullname.toLowerCase();
+
+      return username.contains(query) || fullname.contains(query);
     }).toList();
   }
 
@@ -221,7 +224,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
                       final users = snapshot.data ?? [];
 
-                      // Username ke mutabiq matching users hasil karna.
+                      // Username aur fullname dono se matching users hasil karna.
                       final filteredUsers = _searchUsers(users);
 
                       // Search empty state.
@@ -258,7 +261,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
 
-                      // Username matching result count.
+                      // Koi matching user na mile.
                       if (filteredUsers.isEmpty) {
                         return const Center(
                           child: Text(
@@ -271,7 +274,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
 
-                      // Matching usernames ki temporary list.
+                      // Matching users ki temporary list.
                       return ListView.builder(
                         itemCount: filteredUsers.length,
                         itemBuilder: (context, index) {
@@ -283,6 +286,12 @@ class _SearchScreenState extends State<SearchScreen> {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              user.fullname,
+                              style: const TextStyle(
+                                color: Colors.grey,
                               ),
                             ),
                           );
