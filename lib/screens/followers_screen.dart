@@ -11,7 +11,7 @@ class FollowersScreen extends StatelessWidget {
     required this.uid,
   });
 
-  // Ye helper loading, error aur empty messages ko consistent design dega.
+  // Loading, error aur empty messages ke liye reusable UI.
   Widget buildMessage({
     required IconData icon,
     required String message,
@@ -46,6 +46,62 @@ class FollowersScreen extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  // Profile image fail hone par username ka initial show karna.
+  Widget buildProfileAvatar(String photoUrl, String username) {
+    return CircleAvatar(
+      radius: 25,
+      backgroundColor: const Color(0xFF262626),
+      child: photoUrl.isEmpty
+          ? buildAvatarInitial(username)
+          : ClipOval(
+              child: Image.network(
+                photoUrl,
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) {
+                    return child;
+                  }
+
+                  return const SizedBox(
+                    height: 50,
+                    width: 50,
+                    child: Center(
+                      child: SizedBox(
+                        height: 16,
+                        width: 16,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 1.5,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) {
+                  debugPrint('Follower profile image error: $error');
+                  return buildAvatarInitial(username);
+                },
+              ),
+            ),
+    );
+  }
+
+  // Username ka initial display karna.
+  Widget buildAvatarInitial(String username) {
+    return Center(
+      child: Text(
+        username.isNotEmpty ? username[0].toUpperCase() : '?',
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 17,
         ),
       ),
     );
@@ -86,20 +142,22 @@ class FollowersScreen extends StatelessWidget {
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: followersStream,
         builder: (context, snapshot) {
+          // Firestore stream error handle karna.
+          if (snapshot.hasError) {
+            return buildMessage(
+              icon: Icons.error_outline,
+              message: 'Something went wrong',
+              subtitle: 'Could not load followers. Please try again.',
+            );
+          }
+
+          // Data load hone tak loading show karna.
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(
                 color: Colors.white,
                 strokeWidth: 2,
               ),
-            );
-          }
-
-          if (snapshot.hasError) {
-            return buildMessage(
-              icon: Icons.error_outline,
-              message: 'Something went wrong',
-              subtitle: 'Could not load followers. Please try again.',
             );
           }
 
@@ -110,17 +168,29 @@ class FollowersScreen extends StatelessWidget {
             );
           }
 
-          // Firestore se followers ki UID list lena.
-          final userData = snapshot.data!.data()!;
-          final List<String> followers = List<String>.from(
-            userData['followers'] ?? [],
-          );
+          // Firestore se user data safely lena.
+          final userData = snapshot.data!.data();
+
+          if (userData == null) {
+            return buildMessage(
+              icon: Icons.error_outline,
+              message: 'Unable to read user data',
+            );
+          }
+
+          // Followers list mein sirf valid String UIDs rakhna.
+          final dynamic followersData = userData['followers'];
+
+          final List<String> followers = followersData is List
+              ? followersData.whereType<String>().toSet().toList()
+              : [];
 
           if (followers.isEmpty) {
             return buildMessage(
               icon: Icons.people_outline,
               message: 'No followers yet',
-              subtitle: 'When people follow this account, they will appear here.',
+              subtitle:
+                  'When people follow this account, they will appear here.',
             );
           }
 
@@ -131,12 +201,22 @@ class FollowersScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final followerUid = followers[index];
 
-              return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              return FutureBuilder<
+                  DocumentSnapshot<Map<String, dynamic>>>(
                 future: FirebaseFirestore.instance
                     .collection('users')
                     .doc(followerUid)
                     .get(),
                 builder: (context, userSnapshot) {
+                  // Individual follower fetch error handle karna.
+                  if (userSnapshot.hasError) {
+                    debugPrint(
+                      'Follower fetch error ($followerUid): '
+                      '${userSnapshot.error}',
+                    );
+                    return const SizedBox.shrink();
+                  }
+
                   if (userSnapshot.connectionState ==
                       ConnectionState.waiting) {
                     return const ListTile(
@@ -160,12 +240,24 @@ class FollowersScreen extends StatelessWidget {
                     return const SizedBox.shrink();
                   }
 
-                  // Follower ka data lena.
-                  final followerData = userSnapshot.data!.data()!;
+                  // Follower ka data safely lena.
+                  final followerData = userSnapshot.data!.data();
 
-                  final username = followerData['username'] ?? '';
-                  final fullname = followerData['fullname'] ?? '';
-                  final photoUrl = followerData['photoUrl'] ?? '';
+                  if (followerData == null) {
+                    return const SizedBox.shrink();
+                  }
+
+                  final username = followerData['username'] is String
+                      ? followerData['username'] as String
+                      : '';
+
+                  final fullname = followerData['fullname'] is String
+                      ? followerData['fullname'] as String
+                      : '';
+
+                  final photoUrl = followerData['photoUrl'] is String
+                      ? followerData['photoUrl'] as String
+                      : '';
 
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -174,29 +266,11 @@ class FollowersScreen extends StatelessWidget {
                     ),
 
                     // Profile picture aur fallback initial.
-                    leading: CircleAvatar(
-                      radius: 25,
-                      backgroundColor: const Color(0xFF262626),
-                      backgroundImage: photoUrl.isNotEmpty
-                          ? NetworkImage(photoUrl)
-                          : null,
-                      child: photoUrl.isEmpty
-                          ? Text(
-                              username.isNotEmpty
-                                  ? username[0].toUpperCase()
-                                  : '?',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17,
-                              ),
-                            )
-                          : null,
-                    ),
+                    leading: buildProfileAvatar(photoUrl, username),
 
                     // Username ko prominent show karna.
                     title: Text(
-                      username,
+                      username.isNotEmpty ? username : 'Unknown user',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
