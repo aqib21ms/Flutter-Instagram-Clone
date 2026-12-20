@@ -65,7 +65,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
     final story = _stories[currentIndex];
 
-    // Dark theme confirmation dialog.
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -132,13 +131,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         }
       });
 
-      // Agar koi story baqi nahi to viewer close karna.
       if (_stories.isEmpty) {
         Navigator.pop(context);
         return;
       }
 
-      // Next available story par jana.
       _pageController.jumpToPage(currentIndex);
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,6 +173,50 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         padding: EdgeInsets.zero,
         icon: icon,
       ),
+    );
+  }
+
+  // Profile image unavailable hone par default person icon show karna.
+  Widget buildDefaultProfileIcon() {
+    return const Center(
+      child: Icon(
+        Icons.person,
+        color: Colors.white,
+        size: 21,
+      ),
+    );
+  }
+
+  // Profile picture ke liye loading aur error handling.
+  Widget buildProfileImage(String photoUrl) {
+    if (photoUrl.isEmpty) {
+      return buildDefaultProfileIcon();
+    }
+
+    return Image.network(
+      photoUrl,
+      width: 38,
+      height: 38,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) {
+          return child;
+        }
+
+        return const Center(
+          child: SizedBox(
+            width: 17,
+            height: 17,
+            child: CircularProgressIndicator(
+              color: Colors.white,
+              strokeWidth: 2,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        return buildDefaultProfileIcon();
+      },
     );
   }
 
@@ -299,7 +340,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               right: 12,
               child: Row(
                 children: [
-                  // Profile picture ko border aur fallback icon dena.
+                  // Profile picture ko loading aur error fallback dena.
                   Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
@@ -312,19 +353,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                     child: CircleAvatar(
                       radius: 19,
                       backgroundColor: const Color(0xFF262626),
-                      backgroundImage:
-                          _stories[currentIndex].photoUrl.isNotEmpty
-                              ? NetworkImage(
-                                  _stories[currentIndex].photoUrl,
-                                )
-                              : null,
-                      child: _stories[currentIndex].photoUrl.isEmpty
-                          ? const Icon(
-                              Icons.person,
-                              color: Colors.white,
-                              size: 21,
-                            )
-                          : null,
+                      child: ClipOval(
+                        child: buildProfileImage(
+                          _stories[currentIndex].photoUrl,
+                        ),
+                      ),
                     ),
                   ),
 
