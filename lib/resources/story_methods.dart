@@ -116,10 +116,31 @@ class StoryMethods {
           // Sirf abhi bhi active stories return karna.
           final now = DateTime.now();
 
-          return snapshot.docs
-              .map((doc) => StoryModel.fromJson(doc.data()))
-              .where((story) => story.expiresAt.isAfter(now))
-              .toList();
+          // Valid stories ko alag list mein collect karna.
+          final List<StoryModel> activeStories = [];
+
+          // Har document ko independently parse karna.
+          for (final doc in snapshot.docs) {
+            try {
+              // Document ID ko storyId ke taur par bhi use karna.
+              final story = StoryModel.fromJson({
+                ...doc.data(),
+                'storyId': doc.id,
+              });
+
+              // Expired stories ko display nahi karna.
+              if (story.expiresAt.isAfter(now)) {
+                activeStories.add(story);
+              }
+            } catch (error) {
+              // Ek invalid document ki wajah se baqi stories fail nahi hongi.
+              debugPrint(
+                'Unable to load story ${doc.id}: $error',
+              );
+            }
+          }
+
+          return activeStories;
         });
   }
 
