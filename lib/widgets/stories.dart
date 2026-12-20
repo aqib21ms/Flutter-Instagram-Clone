@@ -47,6 +47,62 @@ class Stories extends StatelessWidget {
     );
   }
 
+  // Profile image fail hone par username ka initial show karna.
+  Widget buildProfileInitial(String username) {
+    return Center(
+      child: Text(
+        username.isNotEmpty ? username[0].toUpperCase() : '?',
+        style: const TextStyle(
+          fontSize: 21,
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  // Profile image ko loading aur error handling ke saath display karna.
+  Widget buildStoryAvatar(String photoUrl, String username) {
+    return CircleAvatar(
+      radius: 29,
+      backgroundColor: const Color(0xFF292929),
+      child: photoUrl.isEmpty
+          ? buildProfileInitial(username)
+          : ClipOval(
+              child: Image.network(
+                photoUrl,
+                width: 58,
+                height: 58,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) {
+                    return child;
+                  }
+
+                  return const SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 1.5,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) {
+                  debugPrint('Story profile image failed: $error');
+                  return buildProfileInitial(username);
+                },
+              ),
+            ),
+    );
+  }
+
   // Story circle aur username display karna.
   Widget buildStoryItem({
     required String username,
@@ -85,24 +141,9 @@ class Stories extends StatelessWidget {
                         color: Color(0xFF000000),
                         shape: BoxShape.circle,
                       ),
-                      child: CircleAvatar(
-                        radius: 29,
-                        backgroundColor: const Color(0xFF292929),
-                        backgroundImage: photoUrl.isNotEmpty
-                            ? NetworkImage(photoUrl)
-                            : null,
-                        child: photoUrl.isEmpty
-                            ? Text(
-                                username.isNotEmpty
-                                    ? username[0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                  fontSize: 21,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              )
-                            : null,
+                      child: buildStoryAvatar(
+                        photoUrl,
+                        username,
                       ),
                     ),
                   ),
