@@ -143,6 +143,7 @@ class ProfileScreen extends StatelessWidget {
   }
 
   // Profile picture ki reusable UI.
+  // Image load hone tak indicator aur fail hone par initial show hoga.
   Widget buildProfileAvatar({
     required String username,
     required String photoUrl,
@@ -169,21 +170,56 @@ class ProfileScreen extends StatelessWidget {
         child: CircleAvatar(
           radius: 43,
           backgroundColor: Colors.grey[800],
-          backgroundImage: photoUrl.isNotEmpty
-              ? NetworkImage(photoUrl)
-              : null,
-          child: photoUrl.isEmpty
-              ? Text(
-                  username.isNotEmpty
-                      ? username[0].toUpperCase()
-                      : '?',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+          child: ClipOval(
+            child: photoUrl.isEmpty
+                ? _buildAvatarInitial(username)
+                : Image.network(
+                    photoUrl,
+                    width: 86,
+                    height: 86,
+                    fit: BoxFit.cover,
+
+                    // Image load hone tak progress indicator.
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+
+                      return const SizedBox(
+                        width: 86,
+                        height: 86,
+                        child: Center(
+                          child: SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: accentColor,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+
+                    // Image fail hone par username ka initial show karna.
+                    errorBuilder: (context, error, stackTrace) {
+                      debugPrint('Profile image failed: $error');
+                      return _buildAvatarInitial(username);
+                    },
                   ),
-                )
-              : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Empty ya broken profile image ke liye initial show karna.
+  Widget _buildAvatarInitial(String username) {
+    return Center(
+      child: Text(
+        username.isNotEmpty ? username[0].toUpperCase() : '?',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );
