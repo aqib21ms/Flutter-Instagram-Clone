@@ -66,6 +66,77 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
+  // Username ka initial show karne ke liye reusable widget.
+  // Isay empty URL aur failed image dono situations mein use karenge.
+  Widget buildProfileInitial(String initial) {
+    return Center(
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  // Profile picture ke liye loading aur error handling.
+  // Image fail hone par username ka initial show hoga.
+  Widget buildProfileAvatar(String photoUrl, String initial) {
+    return GestureDetector(
+      onTap: openUserProfile,
+      child: CircleAvatar(
+        radius: 19,
+        backgroundColor: Colors.grey[800],
+        child: photoUrl.isEmpty
+            ? buildProfileInitial(initial)
+            : ClipOval(
+                child: Image.network(
+                  photoUrl,
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.cover,
+
+                  // Image load hone tak progress indicator show karna.
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) {
+                      return child;
+                    }
+
+                    return const SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Center(
+                        child: SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 1.5,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+
+                  // Image load fail hone par username ka initial show karna.
+                  errorBuilder: (context, error, stackTrace) {
+                    debugPrint(
+                      'Profile image loading failed: $error',
+                    );
+
+                    return SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: buildProfileInitial(initial),
+                    );
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+
   // Like aur Unlike Firestore mein save karna.
   Future<void> toggleLike() async {
     if (isLikeLoading) return;
@@ -477,25 +548,12 @@ class _PostCardState extends State<PostCard> {
               ),
               child: Row(
                 children: [
-                  GestureDetector(
-                    onTap: openUserProfile,
-                    child: CircleAvatar(
-                      radius: 19,
-                      backgroundColor: Colors.grey[800],
-                      backgroundImage: latestPhotoUrl.isNotEmpty
-                          ? NetworkImage(latestPhotoUrl)
-                          : null,
-                      child: latestPhotoUrl.isEmpty
-                          ? Text(
-                              latestInitial,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            )
-                          : null,
-                    ),
+                  // Updated profile avatar with loading and error fallback.
+                  buildProfileAvatar(
+                    latestPhotoUrl,
+                    latestInitial,
                   ),
+
                   const SizedBox(width: 11),
                   Expanded(
                     child: GestureDetector(
