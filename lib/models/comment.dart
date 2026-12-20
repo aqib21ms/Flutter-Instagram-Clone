@@ -28,19 +28,32 @@ class CommentModel {
       'username': username,
       'profilePic': profilePic,
       'text': text,
-      'datePublished': datePublished,
+      'datePublished': Timestamp.fromDate(datePublished),
     };
   }
 
-  // Firestore se comment data lekar CommentModel object banata hai.
+  // Firestore date ko safely DateTime mein convert karna.
+  static DateTime _readDateTime(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    throw const FormatException('Invalid or missing comment date');
+  }
+
+  // Firestore se comment data lekar safely CommentModel object banana.
   factory CommentModel.fromJson(Map<String, dynamic> json) {
     return CommentModel(
-      commentId: json['commentId'] ?? '',
-      uid: json['uid'] ?? '',
-      username: json['username'] ?? '',
-      profilePic: json['profilePic'] ?? '',
-      text: json['text'] ?? '',
-      datePublished: (json['datePublished'] as Timestamp).toDate(),
+      commentId: json['commentId'] is String ? json['commentId'] : '',
+      uid: json['uid'] is String ? json['uid'] : '',
+      username: json['username'] is String ? json['username'] : '',
+      profilePic: json['profilePic'] is String ? json['profilePic'] : '',
+      text: json['text'] is String ? json['text'] : '',
+      datePublished: _readDateTime(json['datePublished']),
     );
   }
 }
