@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/screens/comments_screen.dart';
 import 'package:instagram/screens/profile_screen.dart';
+import 'package:instagram/screens/share_post_screen.dart';
 import 'package:instagram/resources/post_methods.dart';
 
 class PostCard extends StatefulWidget {
@@ -46,7 +47,6 @@ class _PostCardState extends State<PostCard> {
   DocumentReference<Map<String, dynamic>> get userRef =>
       FirebaseFirestore.instance.collection('users').doc(currentUid);
 
-  // Post owner ki latest profile information real-time fetch karna.
   Stream<DocumentSnapshot<Map<String, dynamic>>> get postOwnerStream {
     return FirebaseFirestore.instance
         .collection('users')
@@ -54,7 +54,6 @@ class _PostCardState extends State<PostCard> {
         .snapshots();
   }
 
-  // Post owner ki profile open karna.
   void openUserProfile() {
     if (widget.uid.isEmpty) return;
 
@@ -66,8 +65,16 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Username ka initial show karne ke liye reusable widget.
-  // Isay empty URL aur failed image dono situations mein use karenge.
+  // Share Post Screen open karna.
+  void openShareScreen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SharePostScreen(),
+      ),
+    );
+  }
+
   Widget buildProfileInitial(String initial) {
     return Center(
       child: Text(
@@ -80,8 +87,6 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Profile picture ke liye loading aur error handling.
-  // Image fail hone par username ka initial show hoga.
   Widget buildProfileAvatar(String photoUrl, String initial) {
     return GestureDetector(
       onTap: openUserProfile,
@@ -96,12 +101,8 @@ class _PostCardState extends State<PostCard> {
                   width: 38,
                   height: 38,
                   fit: BoxFit.cover,
-
-                  // Image load hone tak progress indicator show karna.
                   loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) {
-                      return child;
-                    }
+                    if (loadingProgress == null) return child;
 
                     return const SizedBox(
                       width: 38,
@@ -118,12 +119,8 @@ class _PostCardState extends State<PostCard> {
                       ),
                     );
                   },
-
-                  // Image load fail hone par username ka initial show karna.
                   errorBuilder: (context, error, stackTrace) {
-                    debugPrint(
-                      'Profile image loading failed: $error',
-                    );
+                    debugPrint('Profile image loading failed: $error');
 
                     return SizedBox(
                       width: 38,
@@ -137,7 +134,6 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Like aur Unlike Firestore mein save karna.
   Future<void> toggleLike() async {
     if (isLikeLoading) return;
 
@@ -174,7 +170,6 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // Firebase mein post Save aur Unsave karna.
   Future<void> toggleSave() async {
     if (isSaveLoading) return;
 
@@ -231,7 +226,6 @@ class _PostCardState extends State<PostCard> {
     loadSavedStatus();
   }
 
-  // Check karna ke current post pehle se saved hai ya nahi.
   Future<void> loadSavedStatus() async {
     try {
       final userSnapshot = await userRef.get();
@@ -250,7 +244,6 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // Comments Screen open karna.
   void openCommentsScreen() {
     Navigator.push(
       context,
@@ -262,7 +255,6 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Firebase se comments ka real-time count lena.
   Stream<int> getCommentsCount() {
     return FirebaseFirestore.instance
         .collection('posts')
@@ -272,7 +264,6 @@ class _PostCardState extends State<PostCard> {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  // Delete se pehle confirmation lena.
   Future<void> confirmDeletePost() async {
     final bool? shouldDelete = await showDialog<bool>(
       context: context,
@@ -314,7 +305,6 @@ class _PostCardState extends State<PostCard> {
     await deletePost();
   }
 
-  // PostMethods ke through Firebase se post delete karna.
   Future<void> deletePost() async {
     if (isDeleteLoading) return;
 
@@ -349,7 +339,6 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // Existing caption edit karne ke liye dialog open karna.
   Future<void> editCaption() async {
     if (isCaptionLoading) return;
 
@@ -448,7 +437,6 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // Reusable icon button: saare post actions ki styling consistent rakhna.
   Widget buildActionButton({
     required IconData icon,
     required VoidCallback? onPressed,
@@ -471,7 +459,6 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Post image ke liye loading aur error UI.
   Widget buildPostImage() {
     return Image.network(
       widget.imageUrl,
@@ -540,7 +527,6 @@ class _PostCardState extends State<PostCard> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: profile picture, username aur owner menu.
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
@@ -548,12 +534,10 @@ class _PostCardState extends State<PostCard> {
               ),
               child: Row(
                 children: [
-                  // Updated profile avatar with loading and error fallback.
                   buildProfileAvatar(
                     latestPhotoUrl,
                     latestInitial,
                   ),
-
                   const SizedBox(width: 11),
                   Expanded(
                     child: GestureDetector(
@@ -568,8 +552,6 @@ class _PostCardState extends State<PostCard> {
                       ),
                     ),
                   ),
-
-                  // Edit/Delete menu sirf post owner ko show karna.
                   if (widget.uid == currentUid)
                     PopupMenuButton<String>(
                       color: const Color(0xFF262626),
@@ -623,10 +605,8 @@ class _PostCardState extends State<PostCard> {
               ),
             ),
 
-            // Main post image with loading and error handling.
             buildPostImage(),
 
-            // Like, Comment, Share aur Save actions.
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 8,
@@ -645,10 +625,13 @@ class _PostCardState extends State<PostCard> {
                     icon: Icons.mode_comment_outlined,
                     onPressed: openCommentsScreen,
                   ),
+
+                  // Share icon press karne par SharePostScreen open hogi.
                   buildActionButton(
                     icon: Icons.send_outlined,
-                    onPressed: () {},
+                    onPressed: openShareScreen,
                   ),
+
                   const Spacer(),
                   buildActionButton(
                     icon: isSaved
@@ -660,7 +643,6 @@ class _PostCardState extends State<PostCard> {
               ),
             ),
 
-            // Likes count ko clear aur bold style mein show karna.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 13),
               child: Text(
@@ -673,7 +655,6 @@ class _PostCardState extends State<PostCard> {
               ),
             ),
 
-            // Real-time comments count.
             StreamBuilder<int>(
               stream: getCommentsCount(),
               builder: (context, snapshot) {
@@ -703,7 +684,6 @@ class _PostCardState extends State<PostCard> {
               },
             ),
 
-            // Caption mein username bold aur caption normal show karna.
             Padding(
               padding: const EdgeInsets.fromLTRB(13, 7, 13, 15),
               child: RichText(
@@ -727,7 +707,6 @@ class _PostCardState extends State<PostCard> {
               ),
             ),
 
-            // Posts ke darmiyan subtle divider.
             const Divider(
               color: Color(0xFF292929),
               height: 1,
