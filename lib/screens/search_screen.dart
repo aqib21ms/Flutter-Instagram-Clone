@@ -22,7 +22,6 @@ class _SearchScreenState extends State<SearchScreen> {
   // Firestore se users fetch karne ka Future.
   late Future<List<UserModel>> _usersFuture;
 
-  // Screen open hote hi users fetch karna.
   @override
   void initState() {
     super.initState();
@@ -32,33 +31,29 @@ class _SearchScreenState extends State<SearchScreen> {
   // Firestore se users collection ka data fetch karna.
   Future<List<UserModel>> _fetchUsers() async {
     try {
-      // Current logged-in user ki UID lena.
-      final String? currentUid = FirebaseAuth.instance.currentUser?.uid;
+      final String? currentUid =
+          FirebaseAuth.instance.currentUser?.uid;
 
-      // Firestore ke users collection se records fetch karna.
       final querySnapshot = await FirebaseFirestore.instance
           .collection('users')
           .get();
 
-      // Firestore documents ko UserModel objects mein convert karna.
       final List<UserModel> users = [];
 
       for (final document in querySnapshot.docs) {
         try {
           final Map<String, dynamic> userData = document.data();
 
-          // Agar UID field missing ho to document ID use karna.
+          // UID missing ho to document ID use karna.
           userData['uid'] ??= document.id;
 
-          // Current logged-in user ko search list se exclude karna.
+          // Current user ko search results se exclude karna.
           if (userData['uid'] == currentUid) {
             continue;
           }
 
-          // Valid user data ko model mein convert karna.
           users.add(UserModel.fromJson(userData));
         } catch (error) {
-          // Malformed user document ko skip karna.
           debugPrint(
             'User parsing error (${document.id}): $error',
           );
@@ -67,10 +62,25 @@ class _SearchScreenState extends State<SearchScreen> {
 
       return users;
     } catch (error) {
-      // Firestore error ko FutureBuilder tak forward karna.
       debugPrint('Users fetch error: $error');
       rethrow;
     }
+  }
+
+  // Username ke mutabiq users filter karna.
+  List<UserModel> _searchUsers(List<UserModel> users) {
+    // Search text ko lowercase mein convert karna.
+    final String query = _searchText.toLowerCase().trim();
+
+    // Empty search par koi results filter nahi karne.
+    if (query.isEmpty) {
+      return [];
+    }
+
+    // Username mein query match karne wale users return karna.
+    return users.where((user) {
+      return user.username.toLowerCase().contains(query);
+    }).toList();
   }
 
   // Controller ko memory se release karna.
@@ -113,10 +123,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 TextField(
                   controller: _searchController,
 
-                  // User ke type karne par search text update hoga.
+                  // Search text update karna.
                   onChanged: (value) {
                     setState(() {
-                      _searchText = value.trim();
+                      _searchText = value;
                     });
                   },
 
@@ -133,7 +143,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       color: Colors.grey,
                     ),
 
-                    // Text likhne par clear button show hoga.
+                    // Text likhne par clear button show karna.
                     suffixIcon: _searchText.isNotEmpty
                         ? IconButton(
                             onPressed: () {
@@ -163,12 +173,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
                 const SizedBox(height: 24),
 
-                // Firestore loading, error aur success states handle karna.
+                // Firestore users aur search results handle karna.
                 Expanded(
                   child: FutureBuilder<List<UserModel>>(
                     future: _usersFuture,
                     builder: (context, snapshot) {
-                      // Jab tak Firestore data fetch ho raha hai.
                       if (snapshot.connectionState ==
                           ConnectionState.waiting) {
                         return const Center(
@@ -178,7 +187,6 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
 
-                      // Firestore se data fetch karte waqt error aaye.
                       if (snapshot.hasError) {
                         return Center(
                           child: Column(
@@ -198,8 +206,6 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-
-                              // Error ke baad dobara users fetch karna.
                               ElevatedButton(
                                 onPressed: () {
                                   setState(() {
@@ -213,36 +219,74 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
 
-                      // Fetch successful hone ke baad initial state.
-                      return const Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.search,
-                              size: 55,
-                              color: Colors.grey,
+                      final users = snapshot.data ?? [];
+
+                      // Username ke mutabiq matching users hasil karna.
+                      final filteredUsers = _searchUsers(users);
+
+                      // Search empty state.
+                      if (_searchText.trim().isEmpty) {
+                        return const Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.search,
+                                size: 55,
+                                color: Colors.grey,
+                              ),
+                              SizedBox(height: 12),
+                              Text(
+                                'Search for users',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 6),
+                              Text(
+                                'Find people and explore their profiles.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      // Username matching result count.
+                      if (filteredUsers.isEmpty) {
+                        return const Center(
+                          child: Text(
+                            'No users found.',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 16,
                             ),
-                            SizedBox(height: 12),
-                            Text(
-                              'Search for users',
-                              style: TextStyle(
+                          ),
+                        );
+                      }
+
+                      // Matching usernames ki temporary list.
+                      return ListView.builder(
+                        itemCount: filteredUsers.length,
+                        itemBuilder: (context, index) {
+                          final user = filteredUsers[index];
+
+                          return ListTile(
+                            title: Text(
+                              user.username,
+                              style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Find people and explore their profiles.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.grey,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       );
                     },
                   ),
