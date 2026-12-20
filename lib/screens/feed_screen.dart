@@ -8,6 +8,7 @@ import 'package:instagram/widgets/bottom_navigation.dart';
 
 import 'package:instagram/screens/add_post_screen.dart';
 import 'package:instagram/screens/profile_screen.dart';
+import 'package:instagram/screens/search_screen.dart';
 
 import 'package:instagram/models/post.dart';
 
@@ -22,7 +23,6 @@ class _FeedScreenState extends State<FeedScreen> {
   int selectedIndex = 0;
 
   // Desktop aur tablet par feed ki maximum width set karna.
-  // Is se posts bohat zyada stretch nahi hongi.
   static const double maxFeedWidth = 630;
 
   // Firestore se latest posts ki live stream.
@@ -114,7 +114,6 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   // Feed content ko responsive width ke andar center karna.
-  // Mobile par available full width use hogi.
   Widget buildResponsiveFeedContent(Widget child) {
     return Center(
       child: ConstrainedBox(
@@ -133,7 +132,6 @@ class _FeedScreenState extends State<FeedScreen> {
   Widget buildHomeFeed() {
     return Column(
       children: [
-        // Stories ko bhi posts ke saath same width mein rakhna.
         buildResponsiveFeedContent(
           const Stories(),
         ),
@@ -148,7 +146,6 @@ class _FeedScreenState extends State<FeedScreen> {
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: postsStream,
               builder: (context, snapshot) {
-                // Loading state.
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
                   return const Center(
@@ -158,7 +155,6 @@ class _FeedScreenState extends State<FeedScreen> {
                   );
                 }
 
-                // Error state.
                 if (snapshot.hasError) {
                   return buildFeedMessage(
                     icon: Icons.wifi_off_rounded,
@@ -180,7 +176,6 @@ class _FeedScreenState extends State<FeedScreen> {
                   );
                 }
 
-                // Empty feed state.
                 if (!snapshot.hasData ||
                     snapshot.data!.docs.isEmpty) {
                   return buildFeedMessage(
@@ -194,15 +189,12 @@ class _FeedScreenState extends State<FeedScreen> {
 
                 final postDocs = snapshot.data!.docs;
 
-                // Firebase se posts display karna.
                 return ListView.builder(
                   padding: const EdgeInsets.only(bottom: 12),
                   itemCount: postDocs.length,
                   itemBuilder: (context, index) {
                     final postData = postDocs[index].data();
 
-                    // Har post ko safely parse karna.
-                    // Incorrect post ki wajah se feed crash nahi hogi.
                     try {
                       final post = PostModel.fromJson(postData);
 
@@ -218,7 +210,6 @@ class _FeedScreenState extends State<FeedScreen> {
                         caption: post.description,
                       );
                     } catch (error) {
-                      // Incorrect post ko skip karke console mein error show karna.
                       debugPrint(
                         'Unable to load post '
                         '${postDocs[index].id}: $error',
@@ -236,20 +227,12 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
-  // Search aur Reels ke temporary screens.
+  // Reels ka placeholder filhaal preserve karna.
   Widget buildOtherScreen() {
-    final List<String> screenNames = [
-      'Home',
-      'Search Screen',
-      'Add Post Screen',
-      'Reels Screen',
-      'Profile Screen',
-    ];
-
-    return Center(
+    return const Center(
       child: Text(
-        screenNames[selectedIndex],
-        style: const TextStyle(
+        'Reels Screen',
+        style: TextStyle(
           color: Colors.white,
           fontSize: 24,
         ),
@@ -262,7 +245,6 @@ class _FeedScreenState extends State<FeedScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
 
-      // Clean Instagram-style AppBar.
       appBar: AppBar(
         backgroundColor: Colors.black,
         elevation: 0,
@@ -300,11 +282,13 @@ class _FeedScreenState extends State<FeedScreen> {
         ],
       ),
 
+      // Search index par actual SearchScreen display karna.
       body: selectedIndex == 0
           ? buildHomeFeed()
-          : buildOtherScreen(),
+          : selectedIndex == 1
+              ? const SearchScreen()
+              : buildOtherScreen(),
 
-      // Existing bottom navigation unchanged.
       bottomNavigationBar: BottomNavigation(
         currentIndex: selectedIndex,
         onTap: onNavigationTap,
