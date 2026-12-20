@@ -1,15 +1,32 @@
 
 import 'package:flutter/material.dart';
 
-class SearchScreen extends StatelessWidget {
+// StatefulWidget is liye use kar rahe hain kyun ke search text change hoga.
+class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
+
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  // Search field ka text manage karne ke liye controller.
+  final TextEditingController _searchController = TextEditingController();
+
+  // Search text change hone par UI update karne ke liye.
+  String _searchText = '';
+
+  // Controller ko memory se release karna zaroori hai.
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-
-      // Search screen ka top heading.
       appBar: AppBar(
         backgroundColor: Colors.black,
         elevation: 0,
@@ -22,7 +39,6 @@ class SearchScreen extends StatelessWidget {
           ),
         ),
       ),
-
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -36,9 +52,20 @@ class SearchScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-
-                // Search field ka UI; functionality next steps mein add hogi.
+                // Functional search field.
                 TextField(
+                  controller: _searchController,
+
+                  // User ke type karne par search text update hoga.
+                  onChanged: (value) {
+                    setState(() {
+                      _searchText = value.trim();
+                    });
+                  },
+
+                  style: const TextStyle(
+                    color: Colors.white,
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Search users',
                     hintStyle: const TextStyle(
@@ -48,6 +75,23 @@ class SearchScreen extends StatelessWidget {
                       Icons.search,
                       color: Colors.grey,
                     ),
+
+                    // Text likhne par clear button show hoga.
+                    suffixIcon: _searchText.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchText = '';
+                              });
+                            },
+                            icon: const Icon(
+                              Icons.close,
+                              color: Colors.grey,
+                            ),
+                          )
+                        : null,
+
                     filled: true,
                     fillColor: const Color(0xFF262626),
                     contentPadding: const EdgeInsets.symmetric(
@@ -58,14 +102,11 @@ class SearchScreen extends StatelessWidget {
                       borderSide: BorderSide.none,
                     ),
                   ),
-                  style: const TextStyle(
-                    color: Colors.white,
-                  ),
                 ),
 
                 const SizedBox(height: 24),
 
-                // Initial empty state jab user search na kar raha ho.
+                // Abhi results ki jagah initial empty state show hogi.
                 const Expanded(
                   child: Center(
                     child: Column(
