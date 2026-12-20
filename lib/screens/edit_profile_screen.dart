@@ -1,3 +1,4 @@
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -208,6 +209,69 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  // Profile picture ka fallback icon.
+  Widget buildDefaultProfileIcon() {
+    return const Center(
+      child: Icon(
+        Icons.person,
+        size: 55,
+        color: Colors.white,
+      ),
+    );
+  }
+
+  // Existing profile picture ko loading aur error handling ke saath show karna.
+  Widget buildProfileImage() {
+    // New selected image ko existing image par priority dena.
+    if (_profileImage != null) {
+      return Image.memory(
+        _profileImage!,
+        width: 110,
+        height: 110,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          debugPrint('Selected profile image preview failed: $error');
+          return buildDefaultProfileIcon();
+        },
+      );
+    }
+
+    // Agar profile picture URL available nahi hai to default icon.
+    if (_photoUrl.isEmpty) {
+      return buildDefaultProfileIcon();
+    }
+
+    // Existing network image ko load karna.
+    return Image.network(
+      _photoUrl,
+      width: 110,
+      height: 110,
+      fit: BoxFit.cover,
+
+      // Image load hone tak progress indicator.
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+
+        return const Center(
+          child: SizedBox(
+            height: 25,
+            width: 25,
+            child: CircularProgressIndicator(
+              color: Colors.white,
+              strokeWidth: 2,
+            ),
+          ),
+        );
+      },
+
+      // Image fail hone par default profile icon.
+      errorBuilder: (context, error, stackTrace) {
+        debugPrint('Existing profile image failed: $error');
+        return buildDefaultProfileIcon();
+      },
+    );
+  }
+
   @override
   void dispose() {
     _fullnameController.dispose();
@@ -274,19 +338,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: CircleAvatar(
                             radius: 55,
                             backgroundColor: const Color(0xFF262626),
-                            backgroundImage: _profileImage != null
-                                ? MemoryImage(_profileImage!)
-                                : _photoUrl.isNotEmpty
-                                    ? NetworkImage(_photoUrl)
-                                    : null,
-                            child: _profileImage == null &&
-                                    _photoUrl.isEmpty
-                                ? const Icon(
-                                    Icons.person,
-                                    size: 55,
-                                    color: Colors.white,
-                                  )
-                                : null,
+                            child: ClipOval(
+                              child: buildProfileImage(),
+                            ),
                           ),
                         ),
                       ),
