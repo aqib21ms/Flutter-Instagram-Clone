@@ -34,9 +34,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   // Firestore se current user ka data load karta hai.
   Future<void> _loadUser(String uid) {
-    if (_loadedUid != uid) {
+    if (_loadedUid != uid || _userFuture == null) {
       _loadedUid = uid;
 
+      // Existing Provider instance se user ka latest data load karna.
       _userFuture = Provider.of<UserProvider>(
         context,
         listen: false,
@@ -70,8 +71,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
           );
         }
 
-        // Agar user login nahi hai to Login Screen dikhao.
+        // Agar user logout ho jaye to purani cache reset karna.
+        // Is se next login par Firestore se data dobara load hoga.
         if (snapshot.data == null) {
+          _loadedUid = null;
+          _userFuture = null;
+
           return const LoginScreen();
         }
 
