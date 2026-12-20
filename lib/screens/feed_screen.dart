@@ -174,19 +174,30 @@ class _FeedScreenState extends State<FeedScreen> {
                 itemBuilder: (context, index) {
                   final postData = postDocs[index].data();
 
-                  final post = PostModel.fromJson(postData);
+                  // Har post ko safely parse karna.
+                  // Kisi ek post ka data incorrect ho to baqi feed crash nahi hogi.
+                  try {
+                    final post = PostModel.fromJson(postData);
 
-                  return PostCard(
-                    postId: post.postId,
-                    uid: post.uid,
-                    username: post.username,
-                    initial: post.username.isNotEmpty
-                        ? post.username[0].toUpperCase()
-                        : '?',
-                    imageUrl: post.postUrl,
-                    likedBy: post.likes,
-                    caption: post.description,
-                  );
+                    return PostCard(
+                      postId: post.postId,
+                      uid: post.uid,
+                      username: post.username,
+                      initial: post.username.isNotEmpty
+                          ? post.username[0].toUpperCase()
+                          : '?',
+                      imageUrl: post.postUrl,
+                      likedBy: post.likes,
+                      caption: post.description,
+                    );
+                  } catch (error) {
+                    // Incorrect post ko skip karke debug console mein error show karna.
+                    debugPrint(
+                      'Unable to load post ${postDocs[index].id}: $error',
+                    );
+
+                    return const SizedBox.shrink();
+                  }
                 },
               );
             },
