@@ -47,12 +47,24 @@ class _AuthWrapperState extends State<AuthWrapper> {
     return _userFuture!;
   }
 
+  // Firestore loading fail hone par dobara data load karna.
+  void _retryUserLoading(String uid) {
+    setState(() {
+      _loadedUid = uid;
+
+      // Purana failed Future clear karke naya Future banana.
+      _userFuture = Provider.of<UserProvider>(
+        context,
+        listen: false,
+      ).refreshUser(uid);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: _authStateChanges,
       builder: (context, snapshot) {
-
         // Jab Firebase login status check kar raha ho.
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -72,7 +84,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
         }
 
         // Agar user logout ho jaye to purani cache reset karna.
-        // Is se next login par Firestore se data dobara load hoga.
         if (snapshot.data == null) {
           _loadedUid = null;
           _userFuture = null;
@@ -81,10 +92,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
         }
 
         // Logged-in user ki UID se Firestore data load karo.
-        return FutureBuilder<void>(
-          future: _loadUser(snapshot.data!.uid),
-          builder: (context, userSnapshot) {
+        final uid = snapshot.data!.uid;
 
+        return FutureBuilder<void>(
+          future: _loadUser(uid),
+          builder: (context, userSnapshot) {
             // Jab tak user ka data load ho raha hai.
             if (userSnapshot.connectionState == ConnectionState.waiting) {
               return const Scaffold(
@@ -96,9 +108,41 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
             // Agar Firestore se data load karte waqt error aaye.
             if (userSnapshot.hasError) {
-              return const Scaffold(
+              return Scaffold(
                 body: Center(
-                  child: Text("Unable to load user data"),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: Colors.red,
+                          size: 50,
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          "Unable to load user data",
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          "Please check your internet connection and try again.",
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Failed request ko dobara execute karna.
+                        ElevatedButton(
+                          onPressed: () => _retryUserLoading(uid),
+                          child: const Text("Retry"),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               );
             }
