@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/models/user.dart';
+import 'package:instagram/resources/share_methods.dart';
 
 // SharePostScreen selected users ko post share karne ka interface hai.
 class SharePostScreen extends StatefulWidget {
@@ -39,6 +40,9 @@ class _SharePostScreenState extends State<SharePostScreen> {
 
   // Selected users ki UID store karne ke liye Set.
   final Set<String> _selectedUserIds = {};
+
+  // Sharing ke waqt loading state manage karna.
+  bool _isSending = false;
 
   @override
   void initState() {
@@ -126,21 +130,53 @@ class _SharePostScreenState extends State<SharePostScreen> {
     });
   }
 
-  // Selected recipients aur post details PostCard ko return karna.
-  void _sendPost() {
-    if (_selectedUserIds.isEmpty) return;
+  // Selected users ke saath post Firestore mein save karna.
+  Future<void> _sendPost() async {
+    if (_selectedUserIds.isEmpty || _isSending) return;
 
-    Navigator.pop(
-      context,
-      {
-        'postId': widget.postId,
-        'postOwnerUid': widget.postOwnerUid,
-        'username': widget.username,
-        'imageUrl': widget.imageUrl,
-        'caption': widget.caption,
-        'receiverIds': _selectedUserIds.toList(),
-      },
-    );
+    setState(() {
+      _isSending = true;
+    });
+
+    try {
+      // ShareMethods ke through selected users ko post share karna.
+      await ShareMethods().sharePost(
+        postId: widget.postId,
+        postOwnerUid: widget.postOwnerUid,
+        username: widget.username,
+        imageUrl: widget.imageUrl,
+        caption: widget.caption,
+        receiverIds: _selectedUserIds.toList(),
+      );
+
+      if (!mounted) return;
+
+      // Successful sharing ke baad selected recipients PostCard ko return karna.
+      Navigator.pop(
+        context,
+        {
+          'receiverIds': _selectedUserIds.toList(),
+        },
+      );
+    } catch (error) {
+      debugPrint('Post sharing failed: $error');
+
+      if (!mounted) return;
+
+      // Sharing fail hone par error message show karna.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to share post: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSending = false;
+        });
+      }
+    }
   }
 
   // User ki profile picture show karna.
@@ -326,9 +362,11 @@ class _SharePostScreenState extends State<SharePostScreen> {
                               horizontal: 8,
                               vertical: 5,
                             ),
-                            onTap: () {
-                              _toggleUserSelection(user.uid);
-                            },
+                            onTap: _isSending
+                                ? null
+                                : () {
+                                    _toggleUserSelection(user.uid);
+                                  },
                             leading: _buildUserAvatar(user),
                             title: Text(
                               user.username,
@@ -361,18 +399,27 @@ class _SharePostScreenState extends State<SharePostScreen> {
                   ),
                 ),
 
-                // Selected users ko PostCard ke saath connect karna.
+                // Selected users ko Firestore mein share karna.
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _selectedUserIds.isNotEmpty
+                    onPressed: _selectedUserIds.isNotEmpty && !_isSending
                         ? _sendPost
                         : null,
-                    child: Text(
-                      _selectedUserIds.isEmpty
-                          ? 'Send'
-                          : 'Send (${_selectedUserIds.length})',
-                    ),
+                    child: _isSending
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(
+                            _selectedUserIds.isEmpty
+                                ? 'Send'
+                                : 'Send (${_selectedUserIds.length})',
+                          ),
                   ),
                 ),
               ],
