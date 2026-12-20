@@ -2,12 +2,14 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 
 import 'package:instagram/screens/saved_posts_screen.dart';
 import 'package:instagram/screens/followers_screen.dart';
 import 'package:instagram/screens/following_screen.dart';
 import 'package:instagram/screens/edit_profile_screen.dart';
 import 'package:instagram/widgets/follow_button.dart';
+import 'package:instagram/providers/user_provider.dart';
 
 class ProfileScreen extends StatelessWidget {
   final String? uid;
@@ -62,6 +64,13 @@ class ProfileScreen extends StatelessWidget {
 
     try {
       await FirebaseAuth.instance.signOut();
+
+      // Logout ke baad Provider se purana user data clear karna.
+      // Is se previous account ka data memory mein nahi rahega.
+      Provider.of<UserProvider>(
+        context,
+        listen: false,
+      ).clearUser();
 
       // Logout ke baad purani navigation routes clear karna.
       if (context.mounted) {
