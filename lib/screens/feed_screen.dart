@@ -21,6 +21,10 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> {
   int selectedIndex = 0;
 
+  // Desktop aur tablet par feed ki maximum width set karna.
+  // Is se posts bohat zyada stretch nahi hongi.
+  static const double maxFeedWidth = 630;
+
   // Firestore se latest posts ki live stream.
   Stream<QuerySnapshot<Map<String, dynamic>>> postsStream =
       FirebaseFirestore.instance
@@ -109,11 +113,30 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
+  // Feed content ko responsive width ke andar center karna.
+  // Mobile par available full width use hogi.
+  Widget buildResponsiveFeedContent(Widget child) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: maxFeedWidth,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: child,
+        ),
+      ),
+    );
+  }
+
   // Firestore se real posts show karne ka function.
   Widget buildHomeFeed() {
     return Column(
       children: [
-        const Stories(),
+        // Stories ko bhi posts ke saath same width mein rakhna.
+        buildResponsiveFeedContent(
+          const Stories(),
+        ),
 
         const Divider(
           color: Color(0xFF303030),
@@ -121,86 +144,92 @@ class _FeedScreenState extends State<FeedScreen> {
         ),
 
         Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: postsStream,
-            builder: (context, snapshot) {
-              // Loading state.
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(
-                    color: Color(0xFF0095F6),
-                  ),
-                );
-              }
+          child: buildResponsiveFeedContent(
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: postsStream,
+              builder: (context, snapshot) {
+                // Loading state.
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF0095F6),
+                    ),
+                  );
+                }
 
-              // Error state.
-              if (snapshot.hasError) {
-                return buildFeedMessage(
-                  icon: Icons.wifi_off_rounded,
-                  title: 'Something went wrong',
-                  subtitle: 'Unable to load posts. Please try again.',
-                  iconColor: Colors.redAccent,
-                  action: OutlinedButton.icon(
-                    onPressed: retryLoadingPosts,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Try Again'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(
-                        color: Colors.white54,
+                // Error state.
+                if (snapshot.hasError) {
+                  return buildFeedMessage(
+                    icon: Icons.wifi_off_rounded,
+                    title: 'Something went wrong',
+                    subtitle:
+                        'Unable to load posts. Please try again.',
+                    iconColor: Colors.redAccent,
+                    action: OutlinedButton.icon(
+                      onPressed: retryLoadingPosts,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try Again'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(
+                          color: Colors.white54,
+                        ),
                       ),
                     ),
-                  ),
+                  );
+                }
+
+                // Empty feed state.
+                if (!snapshot.hasData ||
+                    snapshot.data!.docs.isEmpty) {
+                  return buildFeedMessage(
+                    icon: Icons.photo_camera_outlined,
+                    title: 'No Posts Yet',
+                    subtitle:
+                        'When people share photos and videos, '
+                        'you will see them here.',
+                  );
+                }
+
+                final postDocs = snapshot.data!.docs;
+
+                // Firebase se posts display karna.
+                return ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  itemCount: postDocs.length,
+                  itemBuilder: (context, index) {
+                    final postData = postDocs[index].data();
+
+                    // Har post ko safely parse karna.
+                    // Incorrect post ki wajah se feed crash nahi hogi.
+                    try {
+                      final post = PostModel.fromJson(postData);
+
+                      return PostCard(
+                        postId: post.postId,
+                        uid: post.uid,
+                        username: post.username,
+                        initial: post.username.isNotEmpty
+                            ? post.username[0].toUpperCase()
+                            : '?',
+                        imageUrl: post.postUrl,
+                        likedBy: post.likes,
+                        caption: post.description,
+                      );
+                    } catch (error) {
+                      // Incorrect post ko skip karke console mein error show karna.
+                      debugPrint(
+                        'Unable to load post '
+                        '${postDocs[index].id}: $error',
+                      );
+
+                      return const SizedBox.shrink();
+                    }
+                  },
                 );
-              }
-
-              // Empty feed state.
-              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return buildFeedMessage(
-                  icon: Icons.photo_camera_outlined,
-                  title: 'No Posts Yet',
-                  subtitle:
-                      'When people share photos and videos, '
-                      'you will see them here.',
-                );
-              }
-
-              final postDocs = snapshot.data!.docs;
-
-              // Firebase se posts display karna.
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 12),
-                itemCount: postDocs.length,
-                itemBuilder: (context, index) {
-                  final postData = postDocs[index].data();
-
-                  // Har post ko safely parse karna.
-                  // Kisi ek post ka data incorrect ho to baqi feed crash nahi hogi.
-                  try {
-                    final post = PostModel.fromJson(postData);
-
-                    return PostCard(
-                      postId: post.postId,
-                      uid: post.uid,
-                      username: post.username,
-                      initial: post.username.isNotEmpty
-                          ? post.username[0].toUpperCase()
-                          : '?',
-                      imageUrl: post.postUrl,
-                      likedBy: post.likes,
-                      caption: post.description,
-                    );
-                  } catch (error) {
-                    // Incorrect post ko skip karke debug console mein error show karna.
-                    debugPrint(
-                      'Unable to load post ${postDocs[index].id}: $error',
-                    );
-
-                    return const SizedBox.shrink();
-                  }
-                },
-              );
-            },
+              },
+            ),
           ),
         ),
       ],
