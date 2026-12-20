@@ -24,6 +24,9 @@ class _SharePostScreenState extends State<SharePostScreen> {
   // Search field mein enter kiya gaya text.
   String _searchText = '';
 
+  // Selected users ki UID store karne ke liye Set.
+  final Set<String> _selectedUserIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +100,17 @@ class _SharePostScreenState extends State<SharePostScreen> {
 
     setState(() {
       _searchText = '';
+    });
+  }
+
+  // User ko select ya deselect karna.
+  void _toggleUserSelection(String uid) {
+    setState(() {
+      if (_selectedUserIds.contains(uid)) {
+        _selectedUserIds.remove(uid);
+      } else {
+        _selectedUserIds.add(uid);
+      }
     });
   }
 
@@ -200,9 +214,10 @@ class _SharePostScreenState extends State<SharePostScreen> {
 
                 const SizedBox(height: 20),
 
-                const Text(
-                  'Suggested',
-                  style: TextStyle(
+                // Selected users ki quantity show karna.
+                Text(
+                  'Suggested (${_selectedUserIds.length} selected)',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -274,17 +289,26 @@ class _SharePostScreenState extends State<SharePostScreen> {
                         );
                       }
 
-                      // Filtered suggested users ki list show karna.
+                      // Filtered users ki selectable list show karna.
                       return ListView.builder(
                         itemCount: filteredUsers.length,
                         itemBuilder: (context, index) {
                           final user = filteredUsers[index];
+
+                          // Check karna ke current user selected hai ya nahi.
+                          final bool isSelected =
+                              _selectedUserIds.contains(user.uid);
 
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 5,
                             ),
+
+                            // User select karne ke liye poori row clickable banana.
+                            onTap: () {
+                              _toggleUserSelection(user.uid);
+                            },
 
                             // User ki profile picture.
                             leading: _buildUserAvatar(user),
@@ -305,6 +329,19 @@ class _SharePostScreenState extends State<SharePostScreen> {
                                 color: Colors.grey,
                               ),
                             ),
+
+                            // Selected user ke liye green check icon show karna.
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle,
+                                    color: Colors.green,
+                                    size: 26,
+                                  )
+                                : const Icon(
+                                    Icons.circle_outlined,
+                                    color: Colors.grey,
+                                    size: 26,
+                                  ),
                           );
                         },
                       );
@@ -312,12 +349,20 @@ class _SharePostScreenState extends State<SharePostScreen> {
                   ),
                 ),
 
-                // Send functionality baad ke steps mein connect hogi.
+                // Kam az kam ek user select hone par Send button enable karna.
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: null,
-                    child: const Text('Send'),
+                    onPressed: _selectedUserIds.isNotEmpty
+                        ? () {
+                            // Actual sharing Step 6 mein implement hogi.
+                          }
+                        : null,
+                    child: Text(
+                      _selectedUserIds.isEmpty
+                          ? 'Send'
+                          : 'Send (${_selectedUserIds.length})',
+                    ),
                   ),
                 ),
               ],
