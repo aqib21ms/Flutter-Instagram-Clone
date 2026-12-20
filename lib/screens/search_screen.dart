@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/models/user.dart';
+import 'package:instagram/screens/profile_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -114,6 +115,16 @@ class _SearchScreenState extends State<SearchScreen> {
               color: Colors.white,
               size: 28,
             ),
+    );
+  }
+
+  // Selected user ki profile open karna.
+  void _navigateToProfile(String uid) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProfileScreen(uid: uid),
+      ),
     );
   }
 
@@ -305,37 +316,50 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
 
-                      // Instagram-style user search results show karna.
+                      // Clickable Instagram-style user search results.
                       return ListView.builder(
                         itemCount: filteredUsers.length,
                         itemBuilder: (context, index) {
                           final user = filteredUsers[index];
 
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 5,
-                            ),
-
-                            // User ki profile picture.
-                            leading: _buildUserAvatar(user),
-
-                            // Username bold mein show karna.
-                            title: Text(
-                              user.username,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                          return InkWell(
+                            // Selected user ki profile open karna.
+                            onTap: () {
+                              _navigateToProfile(user.uid);
+                            },
+                            child: ListTile(
+                              contentPadding:
+                                  const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
                               ),
-                            ),
 
-                            // Full name username ke neeche show karna.
-                            subtitle: Text(
-                              user.fullname,
-                              style: const TextStyle(
+                              // User ki profile picture.
+                              leading: _buildUserAvatar(user),
+
+                              // Username bold mein show karna.
+                              title: Text(
+                                user.username,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+
+                              // Full name username ke neeche show karna.
+                              subtitle: Text(
+                                user.fullname,
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 13,
+                                ),
+                              ),
+
+                              // Profile open karne ka indicator.
+                              trailing: const Icon(
+                                Icons.chevron_right,
                                 color: Colors.grey,
-                                fontSize: 13,
                               ),
                             ),
                           );
