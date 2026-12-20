@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'package:instagram/models/comment.dart';
 import 'package:instagram/providers/user_provider.dart';
 import 'package:instagram/resources/comment_methods.dart';
@@ -25,42 +26,73 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
   bool isLoading = false;
 
-  // Firebase mein comment upload karne ka function.
+  // Firebase mein comment upload karna aur errors handle karna.
   Future<void> addComment() async {
-    if (commentController.text.trim().isEmpty) return;
+    if (commentController.text.trim().isEmpty || isLoading) {
+      return;
+    }
 
-    // Current logged-in user ki information Provider se milegi.
+    // Current logged-in user ki information Provider se lena.
     final user = Provider.of<UserProvider>(
       context,
       listen: false,
-    ).user!;
+    ).user;
+
+    // User information available na ho to app crash hone se bachana.
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('User information not available. Please login again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
     setState(() {
       isLoading = true;
     });
 
-    final result = await CommentMethods().postComment(
-      postId: widget.postId,
-      text: commentController.text.trim(),
-      username: user.username,
-      profilePic: user.photoUrl,
-    );
+    try {
+      // Comment ko Firebase mein upload karna.
+      final result = await CommentMethods().postComment(
+        postId: widget.postId,
+        text: commentController.text.trim(),
+        username: user.username,
+        profilePic: user.photoUrl,
+      );
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      isLoading = false;
-    });
+      if (result == 'success') {
+        commentController.clear();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+    } catch (error) {
+      // Unexpected upload error ko handle karna.
+      debugPrint('Add comment screen error: $error');
 
-    if (result == 'success') {
-      commentController.clear();
-    } else {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result),
-          backgroundColor: Colors.red.shade700,
+        const SnackBar(
+          content: Text('Unable to post comment. Please try again.'),
+          backgroundColor: Colors.red,
         ),
       );
+    } finally {
+      // Upload complete hone par loading state remove karna.
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -108,7 +140,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     );
   }
 
-  // Screen close hone par controller dispose karna zaroori hai.
+  // Screen close hone par controller dispose karna.
   @override
   void dispose() {
     commentController.dispose();
@@ -148,11 +180,21 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
       body: Column(
         children: [
-          // Firebase se comments real-time receive honge.
+          // Firebase se comments real-time receive karna.
           Expanded(
             child: StreamBuilder(
               stream: CommentMethods().getComments(widget.postId),
               builder: (context, snapshot) {
+                // Firestore stream error handle karna.
+                if (snapshot.hasError) {
+                  return buildMessage(
+                    icon: Icons.wifi_off_rounded,
+                    title: 'Something went wrong',
+                    subtitle: 'Unable to load comments.',
+                  );
+                }
+
+                // Comments load hone tak progress indicator show karna.
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
                   return buildMessage(
@@ -160,14 +202,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     title: 'Loading comments',
                     subtitle: 'Please wait...',
                     isLoading: true,
-                  );
-                }
-
-                if (snapshot.hasError) {
-                  return buildMessage(
-                    icon: Icons.wifi_off_rounded,
-                    title: 'Something went wrong',
-                    subtitle: 'Unable to load comments.',
                   );
                 }
 
@@ -180,21 +214,46 @@ class _CommentsScreenState extends State<CommentsScreen> {
                   );
                 }
 
-                final comments = snapshot.data!.docs;
+                final commentDocs = snapshot.data!.docs;
+
+                // Valid comments ko alag list mein collect karna.
+                final List<CommentModel> validComments = [];
+
+                // Har comment document ko independently parse karna.
+                for (final doc in commentDocs) {
+                  try {
+                    final comment = CommentModel.fromJson({
+                      ...doc.data(),
+                      'commentId': doc.id,
+                    });
+
+                    validComments.add(comment);
+                  } catch (error) {
+                    // Ek invalid comment ki wajah se poori list crash nahi hogi.
+                    debugPrint(
+                      'Unable to load comment ${doc.id}: $error',
+                    );
+                  }
+                }
+
+                // Agar tamam documents invalid hon to empty state show karna.
+                if (validComments.isEmpty) {
+                  return buildMessage(
+                    icon: Icons.chat_bubble_outline,
+                    title: 'No comments available',
+                    subtitle: 'There are no valid comments to display.',
+                  );
+                }
 
                 return ListView.builder(
                   padding: const EdgeInsets.only(
                     top: 8,
                     bottom: 12,
                   ),
-                  itemCount: comments.length,
+                  itemCount: validComments.length,
                   itemBuilder: (context, index) {
-                    final comment = CommentModel.fromJson(
-                      comments[index].data(),
-                    );
-
                     return CommentCard(
-                      comment: comment,
+                      comment: validComments[index],
                       postId: widget.postId,
                     );
                   },
