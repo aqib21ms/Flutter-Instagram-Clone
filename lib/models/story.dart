@@ -23,17 +23,45 @@ class StoryModel {
     required this.views,
   });
 
-  // Firestore se aane wale data ko StoryModel mein convert karega.
+  // Firestore date ko safely DateTime mein convert karna.
+  // Invalid ya missing date par exception throw hogi.
+  static DateTime _readDateTime(dynamic value, String fieldName) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    throw FormatException('Invalid or missing $fieldName');
+  }
+
+  // Firestore se aane wale data ko StoryModel mein safely convert karna.
   factory StoryModel.fromJson(Map<String, dynamic> json) {
     return StoryModel(
-      storyId: json['storyId'] ?? '',
-      uid: json['uid'] ?? '',
-      username: json['username'] ?? '',
-      photoUrl: json['photoUrl'] ?? '',
-      imageUrl: json['imageUrl'] ?? '',
-      datePublished: (json['datePublished'] as Timestamp).toDate(),
-      expiresAt: (json['expiresAt'] as Timestamp).toDate(),
-      views: List<String>.from(json['views'] ?? []),
+      storyId: json['storyId'] is String ? json['storyId'] : '',
+      uid: json['uid'] is String ? json['uid'] : '',
+      username: json['username'] is String ? json['username'] : '',
+      photoUrl: json['photoUrl'] is String ? json['photoUrl'] : '',
+      imageUrl: json['imageUrl'] is String ? json['imageUrl'] : '',
+
+      // Invalid dates par story parsing fail hogi.
+      datePublished: _readDateTime(
+        json['datePublished'],
+        'datePublished',
+      ),
+      expiresAt: _readDateTime(
+        json['expiresAt'],
+        'expiresAt',
+      ),
+
+      // Views mein sirf String UIDs accept karna.
+      views: json['views'] is List
+          ? (json['views'] as List)
+              .whereType<String>()
+              .toList()
+          : [],
     );
   }
 
