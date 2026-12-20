@@ -10,7 +10,7 @@ class FollowingScreen extends StatelessWidget {
     required this.uid,
   });
 
-  // Ye helper loading, error aur empty states ko consistent design dega.
+  // Loading, error aur empty states ke liye common widget.
   Widget buildMessage({
     required IconData icon,
     required String message,
@@ -45,6 +45,65 @@ class FollowingScreen extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  // Profile image load na hone par username ka initial show karna.
+  Widget buildProfileAvatar({
+    required String username,
+    required String photoUrl,
+  }) {
+    return ClipOval(
+      child: Container(
+        width: 50,
+        height: 50,
+        color: const Color(0xFF262626),
+        child: photoUrl.isNotEmpty
+            ? Image.network(
+                photoUrl,
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+
+                // Image load hone tak placeholder show karna.
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) {
+                    return child;
+                  }
+
+                  return const Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    ),
+                  );
+                },
+
+                // Network image fail hone par initial show karna.
+                errorBuilder: (context, error, stackTrace) {
+                  return buildAvatarInitial(username);
+                },
+              )
+            : buildAvatarInitial(username),
+      ),
+    );
+  }
+
+  // Username ka first letter avatar mein show karna.
+  Widget buildAvatarInitial(String username) {
+    return Center(
+      child: Text(
+        username.isNotEmpty ? username[0].toUpperCase() : '?',
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 17,
         ),
       ),
     );
@@ -94,7 +153,12 @@ class FollowingScreen extends StatelessWidget {
             );
           }
 
+          // Firestore stream error handle karna.
           if (snapshot.hasError) {
+            debugPrint(
+              'Following stream error: ${snapshot.error}',
+            );
+
             return buildMessage(
               icon: Icons.error_outline,
               message: 'Something went wrong',
@@ -109,11 +173,25 @@ class FollowingScreen extends StatelessWidget {
             );
           }
 
-          // Following array se un users ki IDs milengi jinhein user follow karta hai.
-          final userData = snapshot.data!.data()!;
-          final List<String> followings = List<String>.from(
-            userData['followings'] ?? [],
-          );
+          // User document safely read karna.
+          final userData = snapshot.data!.data();
+
+          if (userData == null) {
+            return buildMessage(
+              icon: Icons.error_outline,
+              message: 'User data unavailable',
+            );
+          }
+
+          // Following list mein sirf valid String UIDs rakhna.
+          final List<String> followings =
+              (userData['followings'] is List)
+                  ? (userData['followings'] as List)
+                      .whereType<String>()
+                      .where((id) => id.isNotEmpty)
+                      .toSet()
+                      .toList()
+                  : [];
 
           if (followings.isEmpty) {
             return buildMessage(
@@ -154,17 +232,42 @@ class FollowingScreen extends StatelessWidget {
                     );
                   }
 
+                  // Individual following user's fetch error handle karna.
+                  if (userSnapshot.hasError) {
+                    debugPrint(
+                      'Following user fetch error: ${userSnapshot.error}',
+                    );
+
+                    return const SizedBox.shrink();
+                  }
+
                   if (!userSnapshot.hasData ||
                       !userSnapshot.data!.exists) {
                     return const SizedBox.shrink();
                   }
 
-                  // Following user ka data lena.
-                  final followingData = userSnapshot.data!.data()!;
+                  // Following user ka data safely lena.
+                  final followingData = userSnapshot.data!.data();
 
-                  final username = followingData['username'] ?? '';
-                  final fullname = followingData['fullname'] ?? '';
-                  final photoUrl = followingData['photoUrl'] ?? '';
+                  if (followingData == null) {
+                    return const SizedBox.shrink();
+                  }
+
+                  // Firestore fields ka type check karna.
+                  final username =
+                      followingData['username'] is String
+                          ? followingData['username'] as String
+                          : '';
+
+                  final fullname =
+                      followingData['fullname'] is String
+                          ? followingData['fullname'] as String
+                          : '';
+
+                  final photoUrl =
+                      followingData['photoUrl'] is String
+                          ? followingData['photoUrl'] as String
+                          : '';
 
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -172,25 +275,10 @@ class FollowingScreen extends StatelessWidget {
                       vertical: 5,
                     ),
 
-                    // Profile picture aur fallback initial show karna.
-                    leading: CircleAvatar(
-                      radius: 25,
-                      backgroundColor: const Color(0xFF262626),
-                      backgroundImage: photoUrl.isNotEmpty
-                          ? NetworkImage(photoUrl)
-                          : null,
-                      child: photoUrl.isEmpty
-                          ? Text(
-                              username.isNotEmpty
-                                  ? username[0].toUpperCase()
-                                  : '?',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17,
-                              ),
-                            )
-                          : null,
+                    // Network image aur fallback avatar show karna.
+                    leading: buildProfileAvatar(
+                      username: username,
+                      photoUrl: photoUrl,
                     ),
 
                     // Username prominent show karna.
