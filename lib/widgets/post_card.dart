@@ -65,12 +65,35 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // Share Post Screen open karna.
-  void openShareScreen() {
-    Navigator.push(
+  // Share screen open karke post ki complete details pass karna.
+  Future<void> openShareScreen() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (context) => const SharePostScreen(),
+        builder: (context) => SharePostScreen(
+          postId: widget.postId,
+          postOwnerUid: widget.uid,
+          username: widget.username,
+          imageUrl: widget.imageUrl,
+          caption: widget.caption,
+        ),
+      ),
+    );
+
+    // Screen se wapas aane par check karna ke users select hue thay.
+    if (result == null || !mounted) return;
+
+    final List<String> receiverIds =
+        List<String>.from(result['receiverIds'] ?? []);
+
+    if (receiverIds.isEmpty) return;
+
+    // Selected recipients ki confirmation show karna.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Post ready to share with ${receiverIds.length} user(s).',
+        ),
       ),
     );
   }
@@ -626,7 +649,7 @@ class _PostCardState extends State<PostCard> {
                     onPressed: openCommentsScreen,
                   ),
 
-                  // Share icon press karne par SharePostScreen open hogi.
+                  // Share icon press karne par post details SharePostScreen ko milengi.
                   buildActionButton(
                     icon: Icons.send_outlined,
                     onPressed: openShareScreen,

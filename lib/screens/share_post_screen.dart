@@ -5,9 +5,22 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:instagram/models/user.dart';
 
-// SharePostScreen post ko doosre users ke saath share karne ka interface hai.
+// SharePostScreen selected users ko post share karne ka interface hai.
 class SharePostScreen extends StatefulWidget {
-  const SharePostScreen({super.key});
+  final String postId;
+  final String postOwnerUid;
+  final String username;
+  final String imageUrl;
+  final String caption;
+
+  const SharePostScreen({
+    super.key,
+    required this.postId,
+    required this.postOwnerUid,
+    required this.username,
+    required this.imageUrl,
+    required this.caption,
+  });
 
   @override
   State<SharePostScreen> createState() => _SharePostScreenState();
@@ -76,7 +89,6 @@ class _SharePostScreenState extends State<SharePostScreen> {
   List<UserModel> _searchUsers(List<UserModel> users) {
     final String query = _searchText.toLowerCase().trim();
 
-    // Search empty ho to saare suggested users show karna.
     if (query.isEmpty) {
       return users;
     }
@@ -114,6 +126,23 @@ class _SharePostScreenState extends State<SharePostScreen> {
     });
   }
 
+  // Selected recipients aur post details PostCard ko return karna.
+  void _sendPost() {
+    if (_selectedUserIds.isEmpty) return;
+
+    Navigator.pop(
+      context,
+      {
+        'postId': widget.postId,
+        'postOwnerUid': widget.postOwnerUid,
+        'username': widget.username,
+        'imageUrl': widget.imageUrl,
+        'caption': widget.caption,
+        'receiverIds': _selectedUserIds.toList(),
+      },
+    );
+  }
+
   // User ki profile picture show karna.
   Widget _buildUserAvatar(UserModel user) {
     return CircleAvatar(
@@ -126,8 +155,6 @@ class _SharePostScreenState extends State<SharePostScreen> {
                 width: 50,
                 height: 50,
                 fit: BoxFit.cover,
-
-                // Image load fail hone par default avatar show karna.
                 errorBuilder: (context, error, stackTrace) {
                   return const Icon(
                     Icons.person,
@@ -145,7 +172,6 @@ class _SharePostScreenState extends State<SharePostScreen> {
     );
   }
 
-  // Screen close hone par controller dispose karna.
   @override
   void dispose() {
     _searchController.dispose();
@@ -187,8 +213,6 @@ class _SharePostScreenState extends State<SharePostScreen> {
                       Icons.search,
                       color: Colors.grey,
                     ),
-
-                    // Search text hone par clear button show karna.
                     suffixIcon: _searchText.isNotEmpty
                         ? IconButton(
                             onPressed: _clearSearch,
@@ -198,7 +222,6 @@ class _SharePostScreenState extends State<SharePostScreen> {
                             ),
                           )
                         : null,
-
                     filled: true,
                     fillColor: const Color(0xFF262626),
                     border: OutlineInputBorder(
@@ -275,7 +298,6 @@ class _SharePostScreenState extends State<SharePostScreen> {
                       // Search query ke mutabiq users filter karna.
                       final filteredUsers = _searchUsers(users);
 
-                      // Search result na milne par message show karna.
                       if (filteredUsers.isEmpty) {
                         return Center(
                           child: Text(
@@ -304,16 +326,10 @@ class _SharePostScreenState extends State<SharePostScreen> {
                               horizontal: 8,
                               vertical: 5,
                             ),
-
-                            // User select karne ke liye poori row clickable banana.
                             onTap: () {
                               _toggleUserSelection(user.uid);
                             },
-
-                            // User ki profile picture.
                             leading: _buildUserAvatar(user),
-
-                            // Username show karna.
                             title: Text(
                               user.username,
                               style: const TextStyle(
@@ -321,16 +337,12 @@ class _SharePostScreenState extends State<SharePostScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-
-                            // Full name show karna.
                             subtitle: Text(
                               user.fullname,
                               style: const TextStyle(
                                 color: Colors.grey,
                               ),
                             ),
-
-                            // Selected user ke liye green check icon show karna.
                             trailing: isSelected
                                 ? const Icon(
                                     Icons.check_circle,
@@ -349,14 +361,12 @@ class _SharePostScreenState extends State<SharePostScreen> {
                   ),
                 ),
 
-                // Kam az kam ek user select hone par Send button enable karna.
+                // Selected users ko PostCard ke saath connect karna.
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: _selectedUserIds.isNotEmpty
-                        ? () {
-                            // Actual sharing Step 6 mein implement hogi.
-                          }
+                        ? _sendPost
                         : null,
                     child: Text(
                       _selectedUserIds.isEmpty
